@@ -6,7 +6,8 @@ from pathlib import Path
 from typing import Iterator
 
 from .brands import canonical_brand
-from .keys import BASIC_KEYS, canonical_key
+from .category import TV, Category
+from .keys import canonical_key
 from .protocols import UnsupportedProtocol, encode_flipper, encode_irdb, from_raw
 from .signal import Signal
 
@@ -25,11 +26,13 @@ class RemoteFile:
     basic_named: int = 0
     entries: int = 0
     unsupported: dict[str, int] = field(default_factory=dict)
+    skipped: dict[str, int] = field(default_factory=dict)  # ausgelassene Tastennamen (roh)
 
 
 class _Builder:
-    def __init__(self, source: str, brand: str, path: Path):
+    def __init__(self, source: str, brand: str, path: Path, category: Category = TV):
         self.file = RemoteFile(source, brand, str(path))
+        self._category = category
         self._slots: set[str] = set()
 
     def add(self, raw_name: str | None, make, protocol: str | None) -> None:
@@ -40,11 +43,12 @@ class _Builder:
         if not raw_name:
             self._count(MALFORMED)
             return
-        key = canonical_key(raw_name)
+        key = canonical_key(raw_name, self._category.name)
         if key is None:
+            f.skipped[raw_name] = f.skipped.get(raw_name, 0) + 1
             return
         slot = "POWER" if key in _POWER_SLOTS else key
-        if slot in BASIC_KEYS:
+        if slot in self._category.basic_keys:
             self._slots.add(slot)
         try:
             signal = make()
@@ -100,8 +104,8 @@ def _flipper_entries(text: str) -> Iterator[dict[str, str]]:
         yield current
 
 
-def _read_flipper(path: Path, brand: str) -> RemoteFile:
-    b = _Builder("flipper", brand, path)
+def _read_flipper(path: Path, brand: str, category: Category = TV) -> RemoteFile:
+    b = _Builder("flipper", brand, path, category)
     for e in _flipper_entries(path.read_text(encoding="utf-8", errors="replace")):
         if "name" not in e:
             continue
@@ -117,14 +121,14 @@ def _read_flipper(path: Path, brand: str) -> RemoteFile:
     return b.done()
 
 
-def iter_flipper(root: Path) -> Iterator[RemoteFile]:
-    tvs = Path(root) / "TVs"
-    for path in sorted(tvs.rglob("*.ir")):
-        parts = path.relative_to(tvs).parts
-        if len(parts) < 2:  # Datei direkt unter TVs/: keine Marke bekannt
-            continue
-        brand = parts[0]
-        yield _read_flipper(path, canonical_brand(brand))
+def iter_flipper(root: Path, category: Category = TV) -> Iterator[RemoteFile]:
+    for folder in category.flipper_dirs:
+        base = Path(root) / folder
+        for path in sorted(base.rglob("*.ir")):
+            parts = path.relative_to(base).parts
+            if len(parts) < 2:  # Datei direkt im Kategorie-Ordner: keine Marke bekannt
+                continue
+            yield _read_flipper(path, canonical_brand(parts[0]), category)
 
 
 def _read_irdb(path: Path, brand: str) -> RemoteFile:

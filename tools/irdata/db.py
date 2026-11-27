@@ -5,6 +5,7 @@ import tempfile
 from pathlib import Path
 
 from .brands import HOTEL_BRANDS
+from .category import MIN_RANKED_FILES, TV, Category
 from .merge import MergeResult
 from .signal import Signal, to_blob
 
@@ -22,7 +23,19 @@ CREATE TABLE scan(position INTEGER PRIMARY KEY, code_set_id INTEGER NOT NULL, br
 """
 
 
-def _populate(con: sqlite3.Connection, result: MergeResult, meta: dict[str, str]) -> None:
+def brand_ranks(result: MergeResult, category: Category = TV) -> dict[str, int]:
+    """hotel_rank je Marke: feste Hotelmarken (TV) bzw. die haeufigsten Marken zuerst."""
+    if category.hotel_brands:
+        return {n: HOTEL_BRANDS.index(n) + 1 for n in result.brand_sets if n in HOTEL_BRANDS}
+    files: dict[str, int] = {}
+    for cs in result.code_sets:
+        for b, n in cs.brand_support.items():
+            files[b] = files.get(b, 0) + n
+    common = sorted((b for b, n in files.items() if n >= MIN_RANKED_FILES), key=lambda b: (-files[b], b.lower(), b))
+    return {b: i + 1 for i, b in enumerate(common)}
+
+
+def _populate(con: sqlite3.Connection, result: MergeResult, meta: dict[str, str], category: Category) -> None:
     signal_ids: dict[tuple, int] = {}
 
     def signal_id(s: Signal) -> int:
@@ -40,9 +53,9 @@ def _populate(con: sqlite3.Connection, result: MergeResult, meta: dict[str, str]
 
     brand_names = sorted(result.brand_sets, key=lambda n: (n.lower(), n))
     brand_id = {n: i + 1 for i, n in enumerate(brand_names)}
+    ranks = brand_ranks(result, category)
     for n in brand_names:
-        rank = HOTEL_BRANDS.index(n) + 1 if n in HOTEL_BRANDS else None
-        con.execute("INSERT INTO brand VALUES (?,?,?)", (brand_id[n], n, rank))
+        con.execute("INSERT INTO brand VALUES (?,?,?)", (brand_id[n], n, ranks.get(n)))
 
     for i, cs in enumerate(result.code_sets):
         con.execute("INSERT INTO code_set VALUES (?,?)", (i + 1, cs.support))
@@ -77,7 +90,7 @@ def _populate(con: sqlite3.Connection, result: MergeResult, meta: dict[str, str]
     con.executemany("INSERT INTO meta VALUES (?,?)", rows.items())
 
 
-def write_db(result: MergeResult, out: Path, meta: dict[str, str]) -> None:
+def write_db(result: MergeResult, out: Path, meta: dict[str, str], category: Category = TV) -> None:
     """Schreibt in eine Temp-Datei neben `out` und ersetzt `out` anschliessend."""
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -87,7 +100,7 @@ def write_db(result: MergeResult, out: Path, meta: dict[str, str]) -> None:
         con = sqlite3.connect(tmp)
         try:
             con.executescript(SCHEMA)
-            _populate(con, result, meta)
+            _populate(con, result, meta, category)
             con.commit()
             con.execute("VACUUM")
         finally:

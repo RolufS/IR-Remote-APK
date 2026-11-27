@@ -1,0 +1,44 @@
+Filetype: IR signals file
+Version: 1
+#
+name: Power
+type: parsed
+protocol: NEC
+address: 05 00 00 00
+command: 01 00 00 00
+#
+name: Mute
+type: parsed
+protocol: NEC
+address: 05 00 00 00
+command: 02 00 00 00
+#
+name: Ok
+type: parsed
+protocol: NEC
+address: 05 00 00 00
+command: 03 00 00 00
+#
+name: EPG
+type: parsed
+protocol: NEC
+address: 05 00 00 00
+command: 04 00 00 00
+#
+name: Play/Pause
+type: parsed
+protocol: NEC
+address: 05 00 00 00
+command: 05 00 00 00
+#
+name: Netflix
+type: parsed
+protocol: NEC
+address: 05 00 00 00
+command: 06 00 00 00
+#
+name: Tv/Radio
+type: parsed
+protocol: NEC
+address: 05 00 00 00
+command: 07 00 00 00

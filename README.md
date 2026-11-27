@@ -359,7 +359,12 @@ Ohne `-Pscreenshots` wird der Screenshot-Test übersprungen.
 ```
 bash tools/fetch_sources.sh
 tools/.venv/Scripts/python tools/build_codes.py --flipper tools/sources/flipper --out app/src/main/assets/codes.db
+tools/.venv/Scripts/python tools/build_codes.py --flipper tools/sources/flipper --category fan
+tools/.venv/Scripts/python tools/build_codes.py --flipper tools/sources/flipper --category box
 ```
+
+`--category fan` und `--category box` schreiben `codes_fan.db` (Ventilatoren) und
+`codes_box.db` (Receiver) nach `app/src/main/assets`.
 
 Danach die App neu bauen.
 

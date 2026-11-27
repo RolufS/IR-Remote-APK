@@ -1,7 +1,10 @@
 """Markennamen, Hotelmarken und Geraete-Familien."""
 import re
 
-_OVERRIDES = {k.lower(): k for k in ("LG", "TCL", "JVC", "RCA", "AOC", "NEC", "BBK", "JMB")}
+_OVERRIDES = {
+    k.lower(): k
+    for k in ("LG", "TCL", "JVC", "RCA", "AOC", "NEC", "BBK", "JMB", "KDK", "MSI", "TCP", "SHE", "DirecTV", "DStv")
+}
 
 HOTEL_BRANDS = [
     "Samsung", "LG", "Philips", "Sony", "Panasonic", "Hisense", "TCL", "Telefunken",
@@ -24,6 +27,7 @@ def canonical_brand(raw: str) -> str:
     key = _key(raw)
     if key in _OVERRIDES:
         return _OVERRIDES[key]
+    raw = raw.replace("_", " ")  # Ordnernamen wie "Big_Ass_Fans"
     if raw.isupper():
         return raw.title()
     return raw

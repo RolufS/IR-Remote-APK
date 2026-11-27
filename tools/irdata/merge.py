@@ -3,7 +3,8 @@ from collections import defaultdict
 from dataclasses import dataclass
 
 from .brands import family_members
-from .keys import BASIC_KEYS, HDMI_KEYS
+from .category import TV, Category
+from .keys import HDMI_KEYS
 from .signal import Signal
 from .sources import RemoteFile
 
@@ -33,19 +34,25 @@ class MergeResult:
     dropped_files: int
 
 
-def _basic_count(keys: dict[str, Signal]) -> int:
-    return len({"POWER" if k in _POWER_SLOTS else k for k in keys} & BASIC_KEYS)
+def _basic_count(keys: dict[str, Signal], category: Category = TV) -> int:
+    return len({"POWER" if k in _POWER_SLOTS else k for k in keys} & category.basic_keys)
+
+
+def _usable(keys: dict[str, Signal], category: Category) -> bool:
+    if category.needs_power and "POWER" not in keys and "POWER_ON" not in keys:
+        return False
+    return _basic_count(keys, category) >= category.min_basic
 
 
 def _has_variant(f: RemoteFile) -> bool:
     return "HDMI1" in f.keys and "HDMI2" in f.keys
 
 
-def _signature(keys: dict[str, Signal]) -> tuple:
+def _signature(keys: dict[str, Signal], category: Category) -> tuple:
     power = "POWER" if "POWER" in keys else "POWER_ON" if "POWER_ON" in keys else None
-    if power and "MUTE" in keys:
+    if category.power_mute_signature and power and "MUTE" in keys:
         return (keys[power].identity(), keys["MUTE"].identity())
-    return tuple(sorted((k, s.identity()) for k, s in keys.items() if k in BASIC_KEYS))
+    return tuple(sorted((k, s.identity()) for k, s in keys.items() if k in category.basic_keys))
 
 
 def _file_rank(f: RemoteFile) -> tuple:
@@ -73,14 +80,14 @@ def _variant_id(keys: dict[str, Signal]) -> tuple:
     return tuple(keys[h].identity() if h in keys else None for h in HDMI_KEYS)
 
 
-def merge(files: list[RemoteFile]) -> MergeResult:
+def merge(files: list[RemoteFile], category: Category = TV) -> MergeResult:
     full: list[RemoteFile] = []
     input_only: list[RemoteFile] = []
     dropped = 0
     for f in files:
-        if _basic_count(f.keys) >= 3:
+        if _usable(f.keys, category):
             full.append(f)
-        elif _has_variant(f):
+        elif category.input_variants and _has_variant(f):
             input_only.append(f)
         else:
             dropped += 1
@@ -88,7 +95,7 @@ def merge(files: list[RemoteFile]) -> MergeResult:
     # Code-Saetze
     groups: dict[tuple, list[RemoteFile]] = defaultdict(list)
     for f in full:
-        groups[_signature(f.keys)].append(f)
+        groups[_signature(f.keys, category)].append(f)
 
     def set_order(item):
         sig, fs = item
@@ -109,13 +116,16 @@ def merge(files: list[RemoteFile]) -> MergeResult:
     for i, cs in enumerate(code_sets):
         for b in cs.brand_support:
             owned[b].append(i)
+    def members(b: str) -> set[str]:
+        return family_members(b) if category.families else set()
+
     candidates = set(owned)
     for b in owned:
-        candidates |= family_members(b)
+        candidates |= members(b)
     brand_sets: dict[str, list[tuple[int, bool]]] = {}
     for b in sorted(candidates):
         own = sorted(owned.get(b, []), key=lambda i: (-code_sets[i].brand_support[b], i))
-        family = sorted({i for m in family_members(b) for i in owned.get(m, [])} - set(own))
+        family = sorted({i for m in members(b) for i in owned.get(m, [])} - set(own))
         entries = [(i, False) for i in own] + [(i, True) for i in family]
         if entries:
             brand_sets[b] = entries
@@ -123,7 +133,7 @@ def merge(files: list[RemoteFile]) -> MergeResult:
     # Varianten
     variant_files: dict[tuple, list[RemoteFile]] = defaultdict(list)
     for f in full + input_only:
-        if _has_variant(f):
+        if category.input_variants and _has_variant(f):
             variant_files[_variant_id(f.keys)].append(f)
     ordered_variants = sorted(
         variant_files.values(), key=lambda fs: (-len(fs), min(_file_rank(f) for f in fs))
@@ -160,7 +170,7 @@ def merge(files: list[RemoteFile]) -> MergeResult:
     scan: list[tuple[int, str, Signal]] = []
     used: set[tuple] = set()
     for ci, cs in enumerate(code_sets):
-        sig = cs.keys.get("POWER_OFF") or cs.keys.get("POWER")
+        sig = next((cs.keys[k] for k in category.scan_keys if k in cs.keys), None)
         if sig is None or sig.identity() in used:
             continue
         used.add(sig.identity())
@@ -170,9 +180,9 @@ def merge(files: list[RemoteFile]) -> MergeResult:
     return MergeResult(code_sets, brand_sets, variants, variant_order, scan, dropped)
 
 
-def coverage(files: list[RemoteFile]) -> float:
-    """Anteil sendbarer Dateien (>= 3 Grundtasten in keys) unter den geeigneten (basic_named >= 3)."""
-    eligible = [f for f in files if f.basic_named >= 3]
+def coverage(files: list[RemoteFile], category: Category = TV) -> float:
+    """Anteil sendbarer Dateien (genug Grundtasten in keys) unter den geeigneten (genug Grundtasten benannt)."""
+    eligible = [f for f in files if f.basic_named >= category.min_basic]
     if not eligible:
         return 0.0
-    return sum(_basic_count(f.keys) >= 3 for f in eligible) / len(eligible)
+    return sum(_basic_count(f.keys, category) >= category.min_basic for f in eligible) / len(eligible)
