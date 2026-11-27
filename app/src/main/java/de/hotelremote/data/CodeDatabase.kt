@@ -8,14 +8,20 @@ import java.io.File
 import java.io.InputStream
 
 object CodeDatabase {
+    /** Asset-Namen der Code-Datenbanken je Gerätekategorie (gleiches Schema). */
+    const val TV = "codes"
+    const val FAN = "codes_fan"
+    const val BOX = "codes_box"
+
     /**
      * Kopiert das Asset `<name>.db` je Installationsstand einmal nach noBackupFilesDir
      * (`<name>-<stamp>.db`), räumt ältere Kopien desselben Namens weg und öffnet nur lesend.
+     * Kopien anderer Namen (z. B. `codes_fan` neben `codes`) bleiben liegen.
      */
     fun open(
         context: Context,
         stamp: Long = installStamp(context),
-        name: String = "codes",
+        name: String = TV,
         source: () -> InputStream = { context.assets.open("$name.db") },
     ): SQLiteDatabase {
         val dir = context.noBackupFilesDir
@@ -28,8 +34,8 @@ object CodeDatabase {
                 error("Code-Datenbank konnte nicht angelegt werden")
             }
         }
-        dir.listFiles { f -> f.name.startsWith("$name-") && f.name.endsWith(".db") && f.name != target.name }
-            ?.forEach { it.delete() }
+        val copy = Regex(Regex.escape(name) + """-\d+\.db""")
+        dir.listFiles { f -> copy.matches(f.name) && f.name != target.name }?.forEach { it.delete() }
         return SQLiteDatabase.openDatabase(target.path, null, SQLiteDatabase.OPEN_READONLY)
     }
 

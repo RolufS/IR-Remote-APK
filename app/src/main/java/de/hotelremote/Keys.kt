@@ -42,10 +42,37 @@ object Keys {
     const val YELLOW = "YELLOW"
     const val BLUE = "BLUE"
 
+    // Receiver
+    const val GUIDE = "GUIDE"
+    const val PLAY = "PLAY"
+    const val PAUSE = "PAUSE"
+    const val PLAY_PAUSE = "PLAY_PAUSE"
+    const val STOP = "STOP"
+    const val REC = "REC"
+    const val REWIND = "REWIND"
+    const val FORWARD = "FORWARD"
+    const val FAV = "FAV"
+    const val TEXT = "TEXT"
+    const val AUDIO = "AUDIO"
+    const val SUBTITLE = "SUBTITLE"
+
+    // Ventilatoren
+    const val FAN_SPEED = "FAN_SPEED"
+    const val FAN_SPEED_UP = "FAN_SPEED_UP"
+    const val FAN_SPEED_DOWN = "FAN_SPEED_DOWN"
+    const val FAN_OSC = "FAN_OSC"
+    const val FAN_TIMER = "FAN_TIMER"
+    const val FAN_TIMER_UP = "FAN_TIMER_UP"
+    const val FAN_TIMER_DOWN = "FAN_TIMER_DOWN"
+    const val FAN_MODE = "FAN_MODE"
+    const val FAN_SLEEP = "FAN_SLEEP"
+    const val FAN_LIGHT = "FAN_LIGHT"
+
     val HDMI: List<String> = listOf(HDMI1, HDMI2, HDMI3, HDMI4)
 
     /** Tasten, die beim Halten wiederholt gesendet werden. */
-    val REPEATING: Set<String> = setOf(VOL_UP, VOL_DOWN, CH_UP, CH_DOWN, UP, DOWN, LEFT, RIGHT)
+    val REPEATING: Set<String> =
+        setOf(VOL_UP, VOL_DOWN, CH_UP, CH_DOWN, UP, DOWN, LEFT, RIGHT, FAN_SPEED_UP, FAN_SPEED_DOWN)
 
     fun isExtra(key: String) = key.startsWith("X:")
 
