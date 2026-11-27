@@ -56,6 +56,47 @@ def test_fan_merge_needs_power_and_has_no_families_or_variants():
     assert coverage(files, FAN) == 1.0
 
 
+def _rule_files():
+    return {Path(f.path).name: f for f in iter_flipper(FIX / "fan_rules", FAN)}
+
+
+def test_fan_bare_fan_key_is_power_with_light_and_no_power():
+    files = _rule_files()
+    c1 = files["Ceiling_1.ir"].keys
+    assert c1["POWER"] == nec(1, 1) and "FAN_SPEED" not in c1
+    assert {"FAN_LIGHT", "FAN_SPEED_LOW", "FAN_SPEED_HIGH"} <= set(c1)
+    c2 = files["Ceiling_2.ir"].keys  # eigene Power-Taste: "Fan" bleibt Stufe
+    assert c2["FAN_SPEED"] == nec(2, 1) and c2["POWER"] == nec(2, 3)
+
+
+def test_fan_on_speed_combo_also_speed_without_other_speed_key():
+    files = _rule_files()
+    k1 = files["Combo_1.ir"].keys
+    assert k1["POWER_ON"] == nec(3, 1) and k1["FAN_SPEED"] == nec(3, 1)
+    k2 = files["Combo_2.ir"].keys  # hat Speed_up: keine zusaetzliche Stufe
+    assert k2["POWER_ON"] == nec(4, 1) and "FAN_SPEED" not in k2 and "FAN_SPEED_UP" in k2
+
+
+def test_fan_brand_prefix_stripped_and_counted():
+    lasko = _rule_files()["Lasko_1.ir"]
+    assert set(lasko.keys) == {"POWER", "FAN_OSC"} and lasko.skipped == {"Lasko_therm": 1}
+
+
+def test_fan_off_with_absolute_speeds_is_valid():
+    files = list(iter_flipper(FIX / "fan_rules", FAN))
+    r = merge(files, FAN)
+    assert r.dropped_files == 1  # Plain_1: nur Off + Swing
+    deka = next(cs for cs in r.code_sets if "Deka" in cs.brand_support)
+    assert {"POWER_OFF", "FAN_SPEED_LOW", "FAN_SPEED_MID", "FAN_SPEED_HIGH"} == set(deka.keys)
+    scan = {label: sig for _, label, sig in r.scan}
+    assert scan["Deka"] == nec(5, 2)  # Suchlauf mit kleiner Stufe
+
+
+def test_brand_aliases():
+    assert canonical_brand("Comcast") == canonical_brand("Xfinity") == "Xfinity (Comcast)"
+    assert canonical_brand("ServilleClassics") == canonical_brand("Seville_Classics") == "Seville Classics"
+
+
 def test_box_reads_all_folders_and_maps_box_keys():
     files = {f.brand: f for f in iter_flipper(FIX / "flipper", BOX)}
     assert set(files) == {"Humax", "Octagon"}
@@ -137,7 +178,10 @@ def test_category_assets_small_and_power_everywhere(category):
     db = _open_ro(path)
     no_power = db.execute(
         "SELECT COUNT(*) FROM code_set WHERE id NOT IN "
-        "(SELECT code_set_id FROM code_set_key WHERE key IN ('POWER', 'POWER_ON'))").fetchone()[0]
+        "(SELECT code_set_id FROM code_set_key WHERE key IN ('POWER', 'POWER_ON')) AND id NOT IN "
+        "(SELECT a.code_set_id FROM code_set_key a JOIN code_set_key b ON a.code_set_id = b.code_set_id "
+        " WHERE a.key = 'POWER_OFF' AND b.key IN ('FAN_SPEED_LOW', 'FAN_SPEED_MID', 'FAN_SPEED_HIGH'))"
+    ).fetchone()[0]
     assert no_power == 0
     assert db.execute("SELECT COUNT(*) FROM scan").fetchone()[0] > 0
     assert dict(db.execute("SELECT k, v FROM meta"))["flipper_commit"] == FLIPPER_SHA

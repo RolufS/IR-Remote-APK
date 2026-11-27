@@ -1,7 +1,7 @@
 """Gerätekategorien der Code-Datenbanken (Fernseher, Ventilatoren, Receiver)."""
 from dataclasses import dataclass
 
-from .keys import BASIC_KEYS, BOX_BASIC_KEYS, FAN_BASIC_KEYS
+from .keys import BASIC_KEYS, BOX_BASIC_KEYS, FAN_ABSOLUTE_SPEEDS, FAN_BASIC_KEYS
 
 
 @dataclass(frozen=True)
@@ -11,7 +11,8 @@ class Category:
     asset: str
     basic_keys: frozenset[str]  # Grundtasten (POWER steht fuer POWER/POWER_ON/POWER_OFF)
     min_basic: int  # so viele Grundtasten braucht eine Datei fuer einen Code-Satz
-    needs_power: bool  # Code-Satz braucht POWER oder POWER_ON (Testtaste im Assistenten)
+    needs_power: bool  # Code-Satz braucht POWER oder POWER_ON (Testtaste im Assistenten) ...
+    off_with_on_keys: tuple[str, ...]  # ... oder POWER_OFF plus eine dieser Tasten (schalten ein)
     power_mute_signature: bool  # Code-Saetze nach POWER+MUTE zusammenfassen
     input_variants: bool  # HDMI-Eingangsvarianten
     families: bool  # Geraete-Familien (Vestel, TCL, Grundig)
@@ -26,6 +27,7 @@ TV = Category(
     basic_keys=BASIC_KEYS,
     min_basic=3,
     needs_power=False,
+    off_with_on_keys=(),
     power_mute_signature=True,
     input_variants=True,
     families=True,
@@ -40,11 +42,12 @@ FAN = Category(
     basic_keys=FAN_BASIC_KEYS,
     min_basic=2,
     needs_power=True,
+    off_with_on_keys=FAN_ABSOLUTE_SPEEDS,
     power_mute_signature=False,
     input_variants=False,
     families=False,
     hotel_brands=False,
-    scan_keys=("POWER", "POWER_ON"),
+    scan_keys=("POWER", "POWER_ON", *FAN_ABSOLUTE_SPEEDS),
 )
 
 BOX = Category(
@@ -54,6 +57,7 @@ BOX = Category(
     basic_keys=BOX_BASIC_KEYS,
     min_basic=3,
     needs_power=True,
+    off_with_on_keys=(),
     power_mute_signature=True,
     input_variants=False,
     families=False,

@@ -19,12 +19,22 @@ FAMILIES = {
 }
 
 
+# Gleiche Marke unter verschiedenen Ordnernamen (Schluessel wie _key).
+_ALIASES = {
+    "comcast": "Xfinity (Comcast)",
+    "xfinity": "Xfinity (Comcast)",
+    "servilleclassics": "Seville Classics",
+}
+
+
 def _key(raw: str) -> str:
     return re.sub(r"[^a-z0-9]", "", raw.lower())
 
 
 def canonical_brand(raw: str) -> str:
     key = _key(raw)
+    if key in _ALIASES:
+        return _ALIASES[key]
     if key in _OVERRIDES:
         return _OVERRIDES[key]
     raw = raw.replace("_", " ")  # Ordnernamen wie "Big_Ass_Fans"

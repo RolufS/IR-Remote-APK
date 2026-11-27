@@ -50,7 +50,7 @@ class CodeDatabaseTest {
             setOf(
                 Keys.POWER, Keys.POWER_ON, Keys.POWER_OFF, Keys.FAN_SPEED, Keys.FAN_SPEED_UP, Keys.FAN_SPEED_DOWN,
                 Keys.FAN_OSC, Keys.FAN_TIMER, Keys.FAN_TIMER_UP, Keys.FAN_TIMER_DOWN, Keys.FAN_MODE, Keys.FAN_SLEEP,
-                Keys.FAN_LIGHT,
+                Keys.FAN_LIGHT, Keys.FAN_SPEED_LOW, Keys.FAN_SPEED_MID, Keys.FAN_SPEED_HIGH,
             ),
             extras = false,
             firstBrand = "Dyson",
@@ -68,11 +68,15 @@ class CodeDatabaseTest {
                 Keys.FAV, Keys.TEXT, Keys.AUDIO, Keys.SUBTITLE,
             ) + (0..9).map { "DIGIT_$it" },
             extras = true,
-            firstBrand = "Xfinity",
+            firstBrand = "Xfinity (Comcast)",
         )
     }
 
-    /** Alle Code-Sätze lesbar, jeder mit POWER oder POWER_ON, nur bekannte Tasten, Suchlauf mit Power. */
+    /**
+     * Alle Code-Sätze lesbar und einschaltbar (POWER, POWER_ON oder POWER_OFF mit fester Stufe).
+     * Die Tastennamen der Datenbank sind genau [known] (plus Extras), damit `Keys` und
+     * tools/irdata/keys.py dieselben Namen benutzen. Suchlauf mit einer Einschalt-Taste.
+     */
     private fun checkShippedAsset(name: String, known: Set<String>, extras: Boolean, firstBrand: String) {
         CodeDatabase.open(ctx, stamp = 7, name = name).use { db ->
             val repo = CodeRepository(db)
@@ -82,20 +86,25 @@ class CodeDatabaseTest {
             assertEquals(firstBrand, brands.first().name)
             val sets = brands.flatMap { repo.codeSetsForBrand(it.id) }.toSet()
             assertEquals(repo.meta().getValue("code_sets").toInt(), sets.size)
+            val seen = mutableSetOf<String>()
             for (id in sets) {
                 val keys = repo.keys(id)
-                assertTrue("$name/$id ohne Power", Keys.POWER in keys || Keys.POWER_ON in keys)
+                val offWithSpeed = Keys.POWER_OFF in keys && Keys.FAN_ABSOLUTE_SPEEDS.any { it in keys }
+                assertTrue("$name/$id ohne Power", Keys.POWER in keys || Keys.POWER_ON in keys || offWithSpeed)
+                seen += keys.keys.filterNot { Keys.isExtra(it) }
                 for ((key, signal) in keys) {
                     assertTrue("$name/$id: $key", key in known || (extras && Keys.isExtra(key)))
                     assertTrue("$name/$id: $key", signal.frame.isNotEmpty() && signal.freq > 0)
                 }
                 assertTrue(repo.inputVariants(id, repo.topBrand(id)!!).isEmpty())
             }
+            assertEquals(known, seen)
             val scan = repo.scanEntries()
             assertTrue(scan.isNotEmpty())
             for (entry in scan) {
                 val keys = repo.keys(entry.codeSetId)
-                assertTrue(entry.signal == keys[Keys.POWER] || entry.signal == keys[Keys.POWER_ON])
+                val onKeys = listOf(Keys.POWER, Keys.POWER_ON) + Keys.FAN_ABSOLUTE_SPEEDS
+                assertTrue(onKeys.any { entry.signal == keys[it] })
             }
         }
     }

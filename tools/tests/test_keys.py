@@ -104,14 +104,74 @@ def test_constants():
         ("Night_mode", "FAN_SLEEP"),
         ("Light", "FAN_LIGHT"),
         ("Lamp", "FAN_LIGHT"),
+        ("Start", "POWER"),
+        ("POWER POWER", "POWER"),
+        ("fan_OFF", "POWER_OFF"),
+        ("FAN OFF", "POWER_OFF"),
+        ("Speed_cycle", "FAN_SPEED"),
+        ("Speed_Step", "FAN_SPEED"),
+        ("SPD", "FAN_SPEED"),
+        ("SPPED", "FAN_SPEED"),
+        ("FAN LEVEL", "FAN_SPEED"),
+        ("Increase fan speed", "FAN_SPEED_UP"),
+        ("Decrease fan speed", "FAN_SPEED_DOWN"),
+        ("Ocilate", "FAN_OSC"),
+        ("Osc_Hor", "FAN_OSC"),
+        ("Osc_horiz", "FAN_OSC"),
+        ("Rotate_Toggle", "FAN_OSC"),
+        ("ROTATE <->", "FAN_OSC"),
+        ("Natural Breeze", "FAN_MODE"),
+        ("Natural_breeze", "FAN_MODE"),
+        ("BRZ_MODE", "FAN_MODE"),
+        ("Sleep timer", "FAN_SLEEP"),
+        ("SILENT NIGHT", "FAN_SLEEP"),
+        ("Light_on_off", "FAN_LIGHT"),
+        ("Light_POWER", "FAN_LIGHT"),
+        ("Speed 1", "FAN_SPEED_LOW"),
+        ("Speed1", "FAN_SPEED_LOW"),
+        ("Speed_Low", "FAN_SPEED_LOW"),
+        ("Fan_low", "FAN_SPEED_LOW"),
+        ("Low", "FAN_SPEED_LOW"),
+        ("1", "FAN_SPEED_LOW"),
+        ("Speed 2", "FAN_SPEED_MID"),
+        ("Speed_Med", "FAN_SPEED_MID"),
+        ("Speed_Medium", "FAN_SPEED_MID"),
+        ("Mid", "FAN_SPEED_MID"),
+        ("2", "FAN_SPEED_MID"),
+        ("Speed 3", "FAN_SPEED_HIGH"),
+        ("Speed_High", "FAN_SPEED_HIGH"),
+        ("Fan_high", "FAN_SPEED_HIGH"),
+        ("High", "FAN_SPEED_HIGH"),
+        ("3", "FAN_SPEED_HIGH"),
         ("Auto", None),
         ("Ionizer", None),
-        ("Speed 1", None),
+        ("Speed 4", None),
+        ("Speed0", None),
+        ("Low_mode", None),
+        ("Timer_1", None),
         ("Mute", None),
     ],
 )
 def test_fan_keys(raw, expected):
     assert canonical_key(raw, "fan") == expected
+
+
+@pytest.mark.parametrize(
+    "raw,brand,expected",
+    [
+        ("Lasko_power", "Lasko", "POWER"),
+        ("Lasko_osc", "Lasko", "FAN_OSC"),
+        ("Seville Classics speed", "Seville Classics", "FAN_SPEED"),
+        ("Lasko_therm", "Lasko", None),
+        ("Lasko_power", "Dyson", None),
+    ],
+)
+def test_fan_keys_strip_leading_brand(raw, brand, expected):
+    assert canonical_key(raw, "fan", brand) == expected
+
+
+def test_brand_is_not_stripped_for_tv():
+    assert canonical_key("Samsung_power", "tv", "Samsung") == "X:Samsung Power"
 
 
 @pytest.mark.parametrize(
@@ -158,7 +218,21 @@ def test_box_keys(raw, expected):
     assert canonical_key(raw, "box") == expected
 
 
-@pytest.mark.parametrize("raw", ["Guide", "Play", "Stop", "Rec", "Fav", "Text", "On/Off", "2/abc", "Speed"])
-def test_tv_mapping_unchanged_by_category_tables(raw):
-    assert canonical_key(raw) == canonical_key(raw, "tv")
-    assert canonical_key(raw) is None or canonical_key(raw).startswith("X:")
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        ("Guide", "X:Guide"),
+        ("Play", "X:Play"),
+        ("Stop", "X:Stop"),
+        ("Rec", "X:Rec"),
+        ("Fav", "X:Fav"),
+        ("Text", "X:Text"),
+        ("On/Off", None),
+        ("2/abc", None),
+        ("Speed", "X:Speed"),
+        ("Fan", "X:Fan"),
+        ("Low", "X:Low"),
+    ],
+)
+def test_tv_table_has_no_box_or_fan_rules(raw, expected):
+    assert canonical_key(raw, "tv") == expected

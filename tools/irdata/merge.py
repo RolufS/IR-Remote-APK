@@ -40,7 +40,8 @@ def _basic_count(keys: dict[str, Signal], category: Category = TV) -> int:
 
 def _usable(keys: dict[str, Signal], category: Category) -> bool:
     if category.needs_power and "POWER" not in keys and "POWER_ON" not in keys:
-        return False
+        if not ("POWER_OFF" in keys and any(k in keys for k in category.off_with_on_keys)):
+            return False
     return _basic_count(keys, category) >= category.min_basic
 
 

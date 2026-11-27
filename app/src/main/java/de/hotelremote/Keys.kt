@@ -60,6 +60,9 @@ object Keys {
     const val FAN_SPEED = "FAN_SPEED"
     const val FAN_SPEED_UP = "FAN_SPEED_UP"
     const val FAN_SPEED_DOWN = "FAN_SPEED_DOWN"
+    const val FAN_SPEED_LOW = "FAN_SPEED_LOW"
+    const val FAN_SPEED_MID = "FAN_SPEED_MID"
+    const val FAN_SPEED_HIGH = "FAN_SPEED_HIGH"
     const val FAN_OSC = "FAN_OSC"
     const val FAN_TIMER = "FAN_TIMER"
     const val FAN_TIMER_UP = "FAN_TIMER_UP"
@@ -69,6 +72,9 @@ object Keys {
     const val FAN_LIGHT = "FAN_LIGHT"
 
     val HDMI: List<String> = listOf(HDMI1, HDMI2, HDMI3, HDMI4)
+
+    /** Feste Ventilatorstufen; sie schalten den Ventilator auch ein. */
+    val FAN_ABSOLUTE_SPEEDS: List<String> = listOf(FAN_SPEED_LOW, FAN_SPEED_MID, FAN_SPEED_HIGH)
 
     /** Tasten, die beim Halten wiederholt gesendet werden. */
     val REPEATING: Set<String> =

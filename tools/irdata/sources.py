@@ -7,7 +7,7 @@ from typing import Iterator
 
 from .brands import canonical_brand
 from .category import TV, Category
-from .keys import canonical_key
+from .keys import canonical_key, fan_file_keys, fan_file_names
 from .protocols import UnsupportedProtocol, encode_flipper, encode_irdb, from_raw
 from .signal import Signal
 
@@ -33,7 +33,7 @@ class _Builder:
     def __init__(self, source: str, brand: str, path: Path, category: Category = TV):
         self.file = RemoteFile(source, brand, str(path))
         self._category = category
-        self._slots: set[str] = set()
+        self._names: dict[str, str] = {}  # Taste -> erster Rohname (auch ohne sendbares Signal)
 
     def add(self, raw_name: str | None, make, protocol: str | None) -> None:
         """`make` builds the Signal; `protocol` names it for the unsupported statistics.
@@ -43,13 +43,11 @@ class _Builder:
         if not raw_name:
             self._count(MALFORMED)
             return
-        key = canonical_key(raw_name, self._category.name)
+        key = canonical_key(raw_name, self._category.name, f.brand)
         if key is None:
             f.skipped[raw_name] = f.skipped.get(raw_name, 0) + 1
             return
-        slot = "POWER" if key in _POWER_SLOTS else key
-        if slot in self._category.basic_keys:
-            self._slots.add(slot)
+        self._names.setdefault(key, raw_name)
         try:
             signal = make()
         except UnsupportedProtocol:
@@ -64,7 +62,12 @@ class _Builder:
         self.file.unsupported[name] = self.file.unsupported.get(name, 0) + 1
 
     def done(self) -> RemoteFile:
-        self.file.basic_named = len(self._slots)
+        names = self._names
+        if self._category.name == "fan":
+            self.file.keys = fan_file_keys(self.file.keys, names)
+            names = fan_file_names(names)
+        slots = {"POWER" if k in _POWER_SLOTS else k for k in names}
+        self.file.basic_named = len(slots & self._category.basic_keys)
         return self.file
 
 
