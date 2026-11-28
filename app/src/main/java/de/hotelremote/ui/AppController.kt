@@ -71,7 +71,7 @@ sealed interface Screen {
 }
 
 /** Gerät eines Raums. */
-enum class DeviceKind { TV, AC }
+enum class DeviceKind(val page: RoomPage) { TV(RoomPage.TV), AC(RoomPage.AC) }
 
 /** Ungespeicherter Stand im Editor. */
 data class AutomationDraft(val name: String, val steps: List<AutomationStep>)
@@ -237,18 +237,26 @@ class AppController(
 
     // ---- Tasten ----
 
-    /** Sendet die Taste der aktuellen Fernbedienung einmal; während einer Aufnahme wird sie auch Schritt. */
-    fun press(key: String) {
-        val signal = _state.value.current?.keys?.get(key) ?: return
+    /**
+     * Sendet die Taste [key] des Geräts [device] im aktuellen Raum einmal (aus dessen eigenen Signalen). Tasten des
+     * Fernsehers werden während einer Aufnahme auch Schritt; Receiver und Ventilator sind dann gesperrt.
+     */
+    fun press(key: String, device: RoomPage = RoomPage.TV) {
+        val signal = signalOf(key, device) ?: return
         send(signal)
         recordKey(key)
     }
 
     /** Wie [press], aber wiederholt bis zum Abbrechen des Jobs; aufgenommen wird ein Schritt pro Druck. */
-    fun hold(key: String): Job? {
-        val signal = _state.value.current?.keys?.get(key) ?: return null
+    fun hold(key: String, device: RoomPage = RoomPage.TV): Job? {
+        val signal = signalOf(key, device) ?: return null
         recordKey(key)
         return hold(signal)
+    }
+
+    private fun signalOf(key: String, device: RoomPage): IrSignal? {
+        if (device != RoomPage.TV && _state.value.recording != null) return null
+        return _state.value.current?.keysOf(device)?.get(key)
     }
 
     private fun recordKey(key: String) {
@@ -679,7 +687,7 @@ class AppController(
     /** Entfernt Fernseher bzw. Klimaanlage aus dem Raum; ist es das letzte Gerät, wird der Raum gelöscht. */
     fun removeDevice(roomId: String, kind: DeviceKind) {
         val room = _state.value.remotes.firstOrNull { it.id == roomId } ?: return
-        val hasOther = if (kind == DeviceKind.TV) room.ac != null else room.hasTv
+        val hasOther = room.devices.any { it != kind.page }
         if (!hasOther) {
             delete(roomId)
             return

@@ -7,8 +7,9 @@ import kotlinx.serialization.json.Json
 import java.io.File
 
 /**
- * Gespeicherter Raum: Fernseher ([keys], eigene Kopie aller Signale, unabhängig von der Code-Datenbank) und/oder
- * Klimaanlage ([ac]). Ein reiner Klima-Raum hat keine Tasten; [brand] und [codeLabel] sind dann leer.
+ * Gespeicherter Raum mit beliebiger Kombination aus Fernseher ([keys], eigene Kopie aller Signale, unabhängig von
+ * der Code-Datenbank), Receiver ([box]), Klimaanlage ([ac]) und Ventilator ([fan]). Ohne Fernseher sind [keys],
+ * [brand] und [codeLabel] leer.
  */
 @Serializable
 data class SavedRemote(
@@ -20,12 +21,42 @@ data class SavedRemote(
     val lastUsed: Long,
     val automations: List<Automation> = emptyList(),
     val ac: SavedAc? = null,
-    /** Zuletzt gezeigte Wischseite (Raum mit Fernseher und Klimaanlage); null = TV. */
+    /** Zuletzt gezeigte Wischseite; null = TV (bzw. das erste vorhandene Gerät). */
     val lastPage: RoomPage? = null,
+    val box: SavedKeyDevice? = null,
+    val fan: SavedKeyDevice? = null,
 ) {
     val hasTv get() = keys.isNotEmpty()
 
-    val title get() = name?.takeIf { it.isNotBlank() } ?: if (!hasTv && ac != null) ac.title else "$brand · $codeLabel"
+    /** Vorhandene Geräte in der Reihenfolge der Wischseiten: TV, Receiver, Klima, Ventilator. */
+    val devices: List<RoomPage>
+        get() = listOfNotNull(
+            RoomPage.TV.takeIf { hasTv },
+            RoomPage.BOX.takeIf { box != null },
+            RoomPage.AC.takeIf { ac != null },
+            RoomPage.FAN.takeIf { fan != null },
+        )
+
+    /** Seite, die beim Öffnen des Raums gezeigt wird: die zuletzt gezeigte, sonst das erste Gerät. */
+    val shownPage: RoomPage get() = lastPage?.takeIf { it in devices } ?: devices.firstOrNull() ?: RoomPage.TV
+
+    /** Signale des Geräts [page] (Klimaanlage und fehlende Geräte: keine). */
+    fun keysOf(page: RoomPage): Map<String, IrSignal> = when (page) {
+        RoomPage.TV -> keys
+        RoomPage.BOX -> box?.keys.orEmpty()
+        RoomPage.FAN -> fan?.keys.orEmpty()
+        RoomPage.AC -> emptyMap()
+    }
+
+    /** Eigener Name, sonst der Name des ersten Geräts in der Reihenfolge TV, Receiver, Klima, Ventilator. */
+    val title: String
+        get() = name?.takeIf { it.isNotBlank() } ?: when {
+            hasTv -> "$brand · $codeLabel"
+            box != null -> box.title
+            ac != null -> ac.title
+            fan != null -> fan.title
+            else -> "$brand · $codeLabel"
+        }
 }
 
 /** Ablage der gespeicherten Fernbedienungen; Schreibfehler als [java.io.IOException]. */
@@ -42,6 +73,12 @@ interface RemoteStorage {
 
     /** Setzt die Klimaanlage des Raums; null entfernt sie. */
     fun setAc(id: String, ac: SavedAc?)
+
+    /** Setzt den Receiver des Raums; null entfernt ihn. */
+    fun setBox(id: String, box: SavedKeyDevice?)
+
+    /** Setzt den Ventilator des Raums; null entfernt ihn. */
+    fun setFan(id: String, fan: SavedKeyDevice?)
 
     /** Neuer Zustand der Klimaanlage des Raums (ohne Klimaanlage: keine Änderung). */
     fun updateAcState(id: String, state: AcState)
@@ -82,6 +119,10 @@ class RemoteStore(private val file: File) : RemoteStorage {
         update(id) { it.copy(brand = brand, codeLabel = codeLabel, keys = keys) }
 
     override fun setAc(id: String, ac: SavedAc?) = update(id) { it.copy(ac = ac) }
+
+    override fun setBox(id: String, box: SavedKeyDevice?) = update(id) { it.copy(box = box) }
+
+    override fun setFan(id: String, fan: SavedKeyDevice?) = update(id) { it.copy(fan = fan) }
 
     override fun updateAcState(id: String, state: AcState) = update(id) { r -> r.copy(ac = r.ac?.copy(state = state)) }
 

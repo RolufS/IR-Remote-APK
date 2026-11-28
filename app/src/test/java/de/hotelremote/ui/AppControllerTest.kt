@@ -18,6 +18,7 @@ import de.hotelremote.data.CodeCatalog
 import de.hotelremote.data.RemoteStorage
 import de.hotelremote.data.RoomPage
 import de.hotelremote.data.SavedAc
+import de.hotelremote.data.SavedKeyDevice
 import de.hotelremote.data.SavedRemote
 import de.hotelremote.data.ScanEntry
 import de.hotelremote.ir.IrSignal
@@ -78,6 +79,12 @@ private class FakeStorage(initial: List<SavedRemote> = emptyList()) : RemoteStor
     }
     override fun setAc(id: String, ac: SavedAc?) = write {
         list.replaceAll { if (it.id == id) it.copy(ac = ac) else it }
+    }
+    override fun setBox(id: String, box: SavedKeyDevice?) = write {
+        list.replaceAll { if (it.id == id) it.copy(box = box) else it }
+    }
+    override fun setFan(id: String, fan: SavedKeyDevice?) = write {
+        list.replaceAll { if (it.id == id) it.copy(fan = fan) else it }
     }
     override fun updateAcState(id: String, state: AcState) = write {
         writes++
@@ -1004,5 +1011,64 @@ class AppControllerTest {
         assertTrue(sent.isEmpty())
         assertTrue(c.wizardBack())
         assertEquals(Screen.DeviceChoice, c.state.value.screen)
+    }
+
+    // ---- Receiver und Ventilator ----
+
+    private val box = SavedKeyDevice("Xfinity", "Code 2", mapOf(Keys.POWER to sig(20), Keys.VOL_UP to sig(21), Keys.GUIDE to sig(22)))
+    private val fan = SavedKeyDevice("Dyson", "Code 1", mapOf(Keys.POWER to sig(30), Keys.FAN_SPEED_UP to sig(31)))
+
+    @Test fun boxAndFanKeysSendTheirOwnSignals() = runTest {
+        val c = controller(FakeStorage(listOf(remote("a", 1).copy(box = box, fan = fan))))
+        c.press(Keys.POWER, RoomPage.BOX)
+        c.press(Keys.POWER, RoomPage.FAN)
+        c.press(Keys.POWER)
+        c.press(Keys.GUIDE)
+        c.hold(Keys.FAN_SPEED_UP, RoomPage.FAN)
+        c.hold(Keys.VOL_UP, RoomPage.BOX)
+        assertEquals(listOf(sig(20), sig(30), sig(1), sig(31), sig(21)), sent)
+        assertNull("Klimaanlage hat keine Tasten", c.hold(Keys.POWER, RoomPage.AC))
+    }
+
+    @Test fun pureBoxRoomDoesNotBreakTvFunctions() = runTest {
+        val c = controller(FakeStorage(listOf(SavedRemote(id = "b", lastUsed = 1, box = box))))
+        assertEquals("Xfinity · Code 2", c.state.value.current?.title)
+        c.press(Keys.POWER)
+        c.runAutomation("A", listOf(AutomationStep(Keys.POWER)))
+        advanceTimeBy(5000)
+        c.recordNew(returnTo = Screen.Remote)
+        assertNull("Aufnahme nur mit Fernseher", c.state.value.recording)
+        assertTrue(sent.isEmpty())
+        c.press(Keys.POWER, RoomPage.BOX)
+        assertEquals(listOf(sig(20)), sent)
+    }
+
+    @Test fun recordingLocksBoxKeysAndRecordsOnlyTv() = runTest {
+        val c = controller(FakeStorage(listOf(remote("a", 1).copy(box = box))))
+        c.recordNew(returnTo = Screen.Remote)
+        c.press(Keys.POWER, RoomPage.BOX)
+        assertNull(c.hold(Keys.VOL_UP, RoomPage.BOX))
+        c.press(Keys.POWER)
+        assertEquals(listOf(sig(1)), sent)
+        assertEquals(listOf(Keys.POWER), c.recordedSteps.value.map { it.key })
+    }
+
+    @Test fun removingTvKeepsRoomWithBoxOrFan() = runTest {
+        val store = FakeStorage(listOf(remote("a", 1).copy(box = box), remote("b", 2).copy(fan = fan)))
+        val c = controller(store)
+        c.removeDevice("a", DeviceKind.TV)
+        c.removeDevice("b", DeviceKind.TV)
+        assertEquals(listOf(box, null), store.list.map { it.box })
+        assertEquals(listOf(null, fan), store.list.map { it.fan })
+        assertTrue(store.list.none { it.hasTv })
+    }
+
+    @Test fun roomPageOfBoxAndFanIsStored() = runTest {
+        val store = FakeStorage(listOf(SavedRemote(id = "f", lastUsed = 1, box = box, fan = fan)))
+        val c = controller(store)
+        assertEquals(RoomPage.BOX, c.state.value.current?.shownPage)
+        c.showRoomPage("f", RoomPage.FAN)
+        assertEquals(RoomPage.FAN, store.list.single().lastPage)
+        assertEquals(RoomPage.FAN, c.state.value.current?.shownPage)
     }
 }

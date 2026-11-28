@@ -8,6 +8,7 @@ import de.hotelremote.data.AutomationStep
 import de.hotelremote.data.RemoteStorage
 import de.hotelremote.data.RoomPage
 import de.hotelremote.data.SavedAc
+import de.hotelremote.data.SavedKeyDevice
 import de.hotelremote.data.SavedRemote
 import de.hotelremote.ir.IrSignal
 import de.hotelremote.ir.IrTransmitter
@@ -38,6 +39,8 @@ internal class ListStorage(private val list: List<SavedRemote>) : RemoteStorage 
     override fun updateAutomations(id: String, automations: List<Automation>) = Unit
     override fun setTv(id: String, brand: String, codeLabel: String, keys: Map<String, IrSignal>) = Unit
     override fun setAc(id: String, ac: SavedAc?) = Unit
+    override fun setBox(id: String, box: SavedKeyDevice?) = Unit
+    override fun setFan(id: String, fan: SavedKeyDevice?) = Unit
     override fun updateAcState(id: String, state: AcState) = Unit
     override fun setLastPage(id: String, page: RoomPage) = Unit
     override fun setAcAuto(id: String, settings: AcAutoSettings) = Unit
@@ -131,5 +134,17 @@ class SleepTimerFirerTest {
         scheduler.start(15, "r1", SleepAction.RunAutomation("a1"))
         assertEquals(FireResult.KeysSkipped(1), firer(timerRemote(Keys.MENU to 5, Keys.OK to 6, automations = listOf(a))).fire())
         assertEquals(listOf(5, 6), tx.sent)
+    }
+
+    @Test fun pureBoxOrFanRoomSendsNoBoxOrFanSignals() = runTest {
+        val device = SavedKeyDevice("Xfinity", "Code 2", mapOf(Keys.POWER to sig(7), Keys.POWER_OFF to sig(8)))
+        for (room in listOf(
+            SavedRemote(id = "r1", lastUsed = 0, box = device),
+            SavedRemote(id = "r1", lastUsed = 0, fan = device),
+        )) {
+            scheduler.start(15, "r1", SleepAction.PowerOff)
+            assertEquals(FireResult.ACTION_MISSING, firer(room).fire())
+        }
+        assertEquals(emptyList<Int>(), tx.sent)
     }
 }

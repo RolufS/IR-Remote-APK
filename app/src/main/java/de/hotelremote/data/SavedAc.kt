@@ -4,9 +4,9 @@ import kotlinx.serialization.Serializable
 import java.util.Locale
 import kotlin.io.encoding.Base64
 
-/** Seite im Raum mit Fernseher und Klimaanlage; die Reihenfolge ist die der Wischseiten. */
+/** Gerät bzw. Wischseite eines Raums; die Reihenfolge ist die der Wischseiten (TV, Receiver, Klima, Ventilator). */
 @Serializable
-enum class RoomPage { TV, AC }
+enum class RoomPage { TV, BOX, AC, FAN }
 
 /**
  * Zuletzt gesendeter (bzw. bei ausgeschalteter Anlage gemerkter) Zustand einer Klimaanlage. Die Anlage meldet
