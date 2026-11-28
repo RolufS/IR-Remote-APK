@@ -1,6 +1,7 @@
 package de.hotelremote.data
 
 import android.database.sqlite.SQLiteDatabase
+import de.hotelremote.Keys
 import de.hotelremote.ir.IrSignal
 import de.hotelremote.wizard.WizardData
 import java.nio.ByteBuffer
@@ -22,7 +23,14 @@ interface CodeCatalog : WizardData {
     fun meta(): Map<String, String>
 }
 
-class CodeRepository(private val db: SQLiteDatabase) : CodeCatalog {
+/**
+ * Code-Daten einer Kategorie. [siblingKeys]: Tasten, deren Signal einen Code-Satz zum Suchlauf-Geschwister macht
+ * (Fernseher [TV_SIBLING_KEYS], Receiver und Ventilatoren [KEY_DEVICE_SIBLING_KEYS]).
+ */
+class CodeRepository(
+    private val db: SQLiteDatabase,
+    private val siblingKeys: List<String> = TV_SIBLING_KEYS,
+) : CodeCatalog {
 
     override fun brands(): List<Brand> {
         val all = db.rawQuery(
@@ -89,12 +97,12 @@ class CodeRepository(private val db: SQLiteDatabase) : CodeCatalog {
     override fun powerSiblings(codeSetId: Long): List<Long> =
         db.rawQuery(
             """SELECT k.code_set_id FROM code_set_key k JOIN code_set cs ON cs.id = k.code_set_id
-               WHERE k.key IN ('POWER', 'POWER_OFF')
+               WHERE k.key IN (${siblingKeys.joinToString { "?" }})
                  AND k.signal_id IN (SELECT signal_id FROM scan WHERE code_set_id = ?)
                  AND k.code_set_id <> ?
                GROUP BY k.code_set_id
                ORDER BY MAX(cs.support) DESC, k.code_set_id""",
-            arrayOf(codeSetId.toString(), codeSetId.toString()),
+            (siblingKeys + codeSetId.toString() + codeSetId.toString()).toTypedArray(),
         ).use { c -> buildList { while (c.moveToNext()) add(c.getLong(0)) } }
 
     override fun topBrand(codeSetId: Long): Long? =
@@ -116,7 +124,14 @@ class CodeRepository(private val db: SQLiteDatabase) : CodeCatalog {
         return List(blob.size / 4) { buf.getInt() }
     }
 
-    private companion object {
-        const val SIGNAL_SELECT_PREFIX = "SELECT s.freq, s.frame, s.repeat, s.frame_alt, s.period_ms, "
+    companion object {
+        private const val SIGNAL_SELECT_PREFIX = "SELECT s.freq, s.frame, s.repeat, s.frame_alt, s.period_ms, "
+
+        /** Fernseher: der Suchlauf sendet POWER_OFF bzw. POWER. */
+        val TV_SIBLING_KEYS: List<String> = listOf(Keys.POWER, Keys.POWER_OFF)
+
+        /** Receiver und Ventilatoren: der Suchlauf sendet POWER, POWER_ON bzw. eine feste Ventilatorstufe. */
+        val KEY_DEVICE_SIBLING_KEYS: List<String> =
+            listOf(Keys.POWER, Keys.POWER_OFF, Keys.POWER_ON) + Keys.FAN_ABSOLUTE_SPEEDS
     }
 }

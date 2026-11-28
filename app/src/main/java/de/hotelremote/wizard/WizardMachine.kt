@@ -15,8 +15,60 @@ sealed interface WizardState {
     data class NoMatch(val brandId: Long?, val canResumeScanAt: Int?) : WizardState
 }
 
-/** Einrichtungsassistent als reiner Zustandsautomat, ohne Android-Abhängigkeiten. */
-class WizardMachine(private val data: WizardData) {
+/**
+ * Tasten, mit denen der Assistent ein Gerät prüft. Die Reihenfolge der Listen ist die Vorrangfolge; ein Code-Satz
+ * ohne passende Taste wird übersprungen.
+ */
+class WizardKeys(
+    /** Testtaste im Code-Test einer Marke. */
+    val test: List<String>,
+    /** Testtasten im „Fernseher ist aus“-Modus; null = kein solcher Modus. */
+    val tvOff: List<String>?,
+    /** Testtaste beim Prüfen der Suchlauf-Kandidaten (soll das Suchlauf-Signal sichtbar umkehren). */
+    val verify: List<String>,
+    /** Bestätigungstaste nach einem Treffer der Markenwahl bzw. des Suchlaufs. */
+    val confirm: List<String>,
+    val scanConfirm: List<String>,
+    /** Eingangs-Schritt (HDMI direkt). */
+    val inputs: Boolean,
+) {
+    companion object {
+        val TV = WizardKeys(
+            test = listOf(Keys.MUTE, Keys.VOL_DOWN, Keys.POWER, Keys.POWER_ON),
+            tvOff = listOf(Keys.POWER, Keys.POWER_ON),
+            verify = listOf(Keys.POWER_ON, Keys.POWER),
+            confirm = listOf(Keys.VOL_UP),
+            scanConfirm = listOf(Keys.MUTE, Keys.VOL_UP),
+            inputs = true,
+        )
+
+        /** Receiver: Test mit Ein/Aus (der Suchlauf schaltet ihn aus, die Prüfung wieder ein), Bestätigung mit CH+. */
+        val BOX = WizardKeys(
+            test = listOf(Keys.POWER, Keys.POWER_ON),
+            tvOff = null,
+            verify = listOf(Keys.POWER, Keys.POWER_OFF, Keys.POWER_ON),
+            confirm = listOf(Keys.CH_UP, Keys.VOL_UP),
+            scanConfirm = listOf(Keys.CH_UP, Keys.VOL_UP),
+            inputs = false,
+        )
+
+        /**
+         * Ventilator: Test mit Ein/Aus, sonst Ein, sonst einer festen Stufe (wie die Suchlauf-Tabelle); der
+         * Suchlauf schaltet ihn ein, die Prüfung mit Ein/Aus bzw. Aus wieder aus. Bestätigung mit Schwenken.
+         */
+        val FAN = WizardKeys(
+            test = listOf(Keys.POWER, Keys.POWER_ON) + Keys.FAN_ABSOLUTE_SPEEDS,
+            tvOff = null,
+            verify = listOf(Keys.POWER, Keys.POWER_OFF, Keys.POWER_ON) + Keys.FAN_ABSOLUTE_SPEEDS,
+            confirm = listOf(Keys.FAN_OSC, Keys.FAN_SPEED, Keys.FAN_MODE),
+            scanConfirm = listOf(Keys.FAN_OSC, Keys.FAN_SPEED, Keys.FAN_MODE),
+            inputs = false,
+        )
+    }
+}
+
+/** Einrichtungsassistent als reiner Zustandsautomat, ohne Android-Abhängigkeiten. [device]: Test- und Bestätigungstasten des Geräts. */
+class WizardMachine(private val data: WizardData, private val device: WizardKeys = WizardKeys.TV) {
     var state: WizardState = WizardState.PickBrand
         private set
 
@@ -51,6 +103,7 @@ class WizardMachine(private val data: WizardData) {
 
     fun useTvOffMode() {
         val s = state as? WizardState.TestCode ?: return
+        if (device.tvOff == null) return
         tvOffMode = true
         state = testCodeFrom(s.brandId, s.index, step = 1)
     }
@@ -121,28 +174,26 @@ class WizardMachine(private val data: WizardData) {
         return true
     }
 
-    private fun testKeyCandidates() =
-        if (tvOffMode) listOf(Keys.POWER, Keys.POWER_ON)
-        else listOf(Keys.MUTE, Keys.VOL_DOWN, Keys.POWER, Keys.POWER_ON)
+    private fun testKeyCandidates() = device.tvOff?.takeIf { tvOffMode } ?: device.test
 
     /** Erster testbarer Code-Satz ab [start] in Richtung [step]; überspringt Code-Sätze ohne Testtaste. */
     private fun testCodeFrom(brandId: Long, start: Int, step: Int): WizardState {
         val codeSets = data.codeSetsForBrand(brandId)
         var i = start
         while (i in codeSets.indices) {
-            val keys = data.keys(codeSets[i])
-            val testKey = testKeyCandidates().firstOrNull { it in keys }
+            val setKeys = data.keys(codeSets[i])
+            val testKey = testKeyCandidates().firstOrNull { it in setKeys }
             if (testKey != null) return WizardState.TestCode(brandId, i, codeSets.size, codeSets[i], testKey)
             i += step
         }
         return if (step > 0) WizardState.NoMatch(brandId, null) else WizardState.PickBrand
     }
 
-    /** Erster prüfbarer Kandidat ab [start]; überspringt Kandidaten ohne POWER_ON und POWER. */
+    /** Erster prüfbarer Kandidat ab [start]; überspringt Kandidaten ohne Prüftaste ([WizardKeys.verify]). */
     private fun verifyFrom(candidates: List<ScanEntry>, start: Int): WizardState {
         for (i in start until candidates.size) {
-            val keys = data.keys(candidates[i].codeSetId)
-            val testKey = listOf(Keys.POWER_ON, Keys.POWER).firstOrNull { it in keys }
+            val setKeys = data.keys(candidates[i].codeSetId)
+            val testKey = device.verify.firstOrNull { it in setKeys }
             if (testKey != null) return WizardState.ScanVerify(candidates, i, testKey)
         }
         val resumeAt = scanStopPosition + 1
@@ -175,9 +226,9 @@ class WizardMachine(private val data: WizardData) {
 
     /** Bestätigungsschritt, falls der Code-Satz eine Bestätigungstaste hat; sonst gilt er als angenommen. */
     private fun offer(brandId: Long, codeSetId: Long, fromScan: Boolean) {
-        val confirmKeys = if (fromScan) listOf(Keys.MUTE, Keys.VOL_UP) else listOf(Keys.VOL_UP)
-        val keys = data.keys(codeSetId)
-        val confirmKey = confirmKeys.firstOrNull { it in keys }
+        val confirmKeys = if (fromScan) device.scanConfirm else device.confirm
+        val setKeys = data.keys(codeSetId)
+        val confirmKey = confirmKeys.firstOrNull { it in setKeys }
         if (confirmKey != null) {
             state = WizardState.Confirm(brandId, codeSetId, confirmKey, fromScan)
         } else {
@@ -207,7 +258,7 @@ class WizardMachine(private val data: WizardData) {
 
     private fun enterInputs(brandId: Long, codeSetId: Long) {
         found = brandId to codeSetId
-        variants = data.inputVariants(codeSetId, brandId)
+        variants = if (device.inputs) data.inputVariants(codeSetId, brandId) else emptyList()
         if (variants.isEmpty()) {
             state = save(null)
         } else {
@@ -222,8 +273,8 @@ class WizardMachine(private val data: WizardData) {
 
     private fun save(variantIndex: Int?): WizardState.Save {
         val (brandId, codeSetId) = found ?: error("Kein Code-Satz gefunden")
-        var keys = data.keys(codeSetId)
-        if (variantIndex != null) keys = keys + variants[variantIndex]
+        var saved = data.keys(codeSetId)
+        if (variantIndex != null) saved = saved + variants[variantIndex]
         val (brandName, codeLabel) = when (val from = origin) {
             is WizardState.TestCode -> data.brandName(brandId) to "Code ${from.index + 1}"
             is WizardState.ScanVerify -> {
@@ -234,6 +285,6 @@ class WizardMachine(private val data: WizardData) {
             }
             else -> error("Kein Test-Zustand: $from")
         }
-        return WizardState.Save(brandName, codeLabel, keys, hasInputs = variantIndex != null)
+        return WizardState.Save(brandName, codeLabel, saved, hasInputs = variantIndex != null)
     }
 }

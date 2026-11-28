@@ -11,7 +11,8 @@ interface WizardData {
     fun brandName(brandId: Long): String
 
     /**
-     * Andere Code-Sätze, deren POWER/POWER_OFF dasselbe Signal ist wie das Suchlauf-Signal von [codeSetId]
+     * Andere Code-Sätze, deren Ein/Aus-Taste (Fernseher: POWER/POWER_OFF; Receiver, Ventilator auch POWER_ON
+     * und feste Stufen) dasselbe Signal ist wie das Suchlauf-Signal von [codeSetId]
      * (der Suchlauf sendet jedes Signal nur einmal), nach Verbreitung absteigend.
      */
     fun powerSiblings(codeSetId: Long): List<Long>
