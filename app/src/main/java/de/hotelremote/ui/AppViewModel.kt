@@ -17,7 +17,6 @@ import de.hotelremote.data.RoomPage
 import de.hotelremote.data.CodeDatabase
 import de.hotelremote.data.CodeRepository
 import de.hotelremote.data.RemoteStore
-import de.hotelremote.ir.AndroidIrTransmitter
 import de.hotelremote.ir.SignalSender
 import de.hotelremote.quick.LockStyle
 import de.hotelremote.quick.QuickButton
@@ -48,7 +47,8 @@ import java.io.File
 
 /** Verdrahtet Android-Teile (IR-Sender, Dateien, Ressourcen) mit dem [AppController]. */
 class AppViewModel(app: Application) : AndroidViewModel(app), KeyHandler, SleepTimerHost {
-    private val transmitter = AndroidIrTransmitter(app)
+    // Über den Testanschluss der Schnellsteuerung (Standard: der IR-Sender des Geräts).
+    private val transmitter = QuickControls.transmitter(app)
     private val sender: SignalSender = SignalSender(transmitter, viewModelScope, Dispatchers.IO) {
         controller.showMessage(UiMessage.SEND_FAILED)
     }

@@ -122,4 +122,19 @@ class FanScreenTest {
         rule.onNodeWithTag("key_POWER").assertIsNotEnabled()
         rule.onNodeWithTag("fan_power_hint").assertDoesNotExist()
     }
+
+    @Test
+    fun powerOffOnlyWithoutSpeedKeysHasNoHint() {
+        show(Keys.POWER_OFF, Keys.FAN_OSC)
+        rule.onNodeWithTag("fan_power_hint").assertDoesNotExist()
+        rule.onNodeWithTag("key_POWER").performClick()
+        assertEquals(listOf(Keys.POWER_OFF), handler.pressed)
+    }
+
+    @Test
+    fun lightHasItsOwnIconAndUnknownKeysNone() {
+        assertEquals(FanIcons.Light, iconOf(Keys.FAN_LIGHT))
+        assertEquals(FanIcons.Timer, iconOf(Keys.FAN_TIMER_UP))
+        assertEquals(null, iconOf(Keys.POWER))
+    }
 }

@@ -74,6 +74,11 @@ internal fun fanRows(keys: Set<String>): List<List<FanCell>> = buildList {
 internal fun fanPowerOffOnly(keys: Set<String>) =
     Keys.POWER !in keys && Keys.POWER_ON !in keys && Keys.POWER_OFF in keys
 
+private val SPEED_KEYS = listOf(Keys.FAN_SPEED, Keys.FAN_SPEED_UP, Keys.FAN_SPEED_DOWN) + Keys.FAN_ABSOLUTE_SPEEDS
+
+/** Hinweis „über eine Stufe einschalten“: nur aus, und es gibt eine Stufentaste, mit der das geht. */
+internal fun fanOnViaSpeedHint(keys: Set<String>) = fanPowerOffOnly(keys) && SPEED_KEYS.any { it in keys }
+
 private val Gap = 8.dp
 private val MaxRowHeight = 120.dp
 
@@ -94,7 +99,7 @@ fun FanScreen(keys: Set<String>, handler: KeyHandler, modifier: Modifier = Modif
                 Icon(PowerIcon, stringResource(R.string.wiz_key_power), Modifier.size(30.dp), tint = Color.White)
             }
         }
-        if (fanPowerOffOnly(keys)) {
+        if (fanOnViaSpeedHint(keys)) {
             Text(
                 stringResource(R.string.fan_on_via_speed),
                 color = RemoteColors.KeyText.copy(alpha = 0.7f),
@@ -120,30 +125,35 @@ fun FanScreen(keys: Set<String>, handler: KeyHandler, modifier: Modifier = Modif
     }
 }
 
-private fun nameOf(key: String): Int = when (key) {
-    Keys.FAN_SPEED, Keys.FAN_SPEED_DOWN, Keys.FAN_SPEED_UP -> R.string.fan_speed
-    Keys.FAN_OSC -> R.string.fan_osc
-    Keys.FAN_MODE -> R.string.fan_mode
-    Keys.FAN_TIMER, Keys.FAN_TIMER_DOWN, Keys.FAN_TIMER_UP -> R.string.fan_timer
-    Keys.FAN_SLEEP -> R.string.fan_sleep
-    else -> R.string.fan_light
+/** Name einer Ventilatortaste; eine unbekannte Taste zeigt ihren Tastennamen. */
+@Composable
+private fun nameOf(key: String): String = when (key) {
+    Keys.FAN_SPEED, Keys.FAN_SPEED_DOWN, Keys.FAN_SPEED_UP -> stringResource(R.string.fan_speed)
+    Keys.FAN_OSC -> stringResource(R.string.fan_osc)
+    Keys.FAN_MODE -> stringResource(R.string.fan_mode)
+    Keys.FAN_TIMER, Keys.FAN_TIMER_DOWN, Keys.FAN_TIMER_UP -> stringResource(R.string.fan_timer)
+    Keys.FAN_SLEEP -> stringResource(R.string.fan_sleep)
+    Keys.FAN_LIGHT -> stringResource(R.string.fan_light)
+    else -> key
 }
 
-private fun iconOf(key: String): ImageVector = when (key) {
+/** Symbol einer Ventilatortaste; null für eine unbekannte Taste (dann nur der Name). */
+internal fun iconOf(key: String): ImageVector? = when (key) {
     Keys.FAN_SPEED, Keys.FAN_SPEED_DOWN, Keys.FAN_SPEED_UP -> FanIcons.Speed
     Keys.FAN_OSC -> FanIcons.Oscillate
     Keys.FAN_MODE -> FanIcons.Mode
     Keys.FAN_TIMER, Keys.FAN_TIMER_DOWN, Keys.FAN_TIMER_UP -> FanIcons.Timer
     Keys.FAN_SLEEP -> FanIcons.Sleep
-    else -> FanIcons.Light
+    Keys.FAN_LIGHT -> FanIcons.Light
+    else -> null
 }
 
 @Composable
 private fun KeyCaption(key: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(iconOf(key), null, Modifier.size(26.dp), tint = RemoteColors.KeyText)
+        iconOf(key)?.let { Icon(it, null, Modifier.size(26.dp), tint = RemoteColors.KeyText) }
         Text(
-            stringResource(nameOf(key)),
+            nameOf(key),
             color = RemoteColors.KeyText,
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
@@ -161,7 +171,7 @@ private fun RowScope.SingleKey(key: String, handler: KeyHandler) {
 /** −/+ als waagerechte Wippe, in der Mitte Symbol und Name; immer − links und + rechts (auch bei Arabisch). */
 @Composable
 private fun RowScope.StepsKey(cell: FanCell.Steps, keys: Set<String>, handler: KeyHandler) {
-    val name = stringResource(nameOf(cell.up))
+    val name = nameOf(cell.up)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Box(Modifier.weight(1f).fillMaxHeight().clip(KeyShape).background(KeyBrush)) {
             Row(Modifier.fillMaxSize()) {
