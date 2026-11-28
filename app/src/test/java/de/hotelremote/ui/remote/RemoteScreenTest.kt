@@ -201,7 +201,7 @@ class RemoteScreenTest {
         val keys = (1..30).map { "X:Key%02d".format(it) }
         rule.setContent {
             HotelRemoteTheme {
-                ExtraKeysScreen(remote(*keys.toTypedArray()), handler, onBack = {})
+                ExtraKeysScreen(extraKeys(keys.toSet()), handler, onBack = {})
             }
         }
         rule.onNodeWithTag("key_X:Key01").performClick()
@@ -349,7 +349,7 @@ class RemoteScreenTest {
         val handler = FakeHandler()
         rule.setContent {
             HotelRemoteTheme {
-                ExtraKeysScreen(remote("X:Sleep"), handler, onBack = {}, recording = bar(2))
+                ExtraKeysScreen(extraKeys(setOf("X:Sleep")), handler, onBack = {}, recording = bar(2))
             }
         }
         rule.onNodeWithTag("recording_status").assertTextEquals("● Aufnahme · Schritte: 2")

@@ -18,10 +18,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -29,25 +29,25 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import de.hotelremote.Keys
 import de.hotelremote.R
-import de.hotelremote.data.SavedRemote
 import de.hotelremote.ui.automation.RecordingBar
 import de.hotelremote.ui.automation.RecordingBarState
+import de.hotelremote.ui.automation.keyName
 import de.hotelremote.ui.backArrow
 import de.hotelremote.ui.theme.RemoteColors
 
-/** Alle `X:`-Tasten der Fernbedienung als große Zeilen-Buttons, alphabetisch; während einer Aufnahme mit Aufnahmeleiste. */
+/**
+ * Weitere Tasten eines Geräts ([extras], siehe [extraKeys]) als große Zeilen-Buttons, gesendet über [handler];
+ * während einer Aufnahme mit Aufnahmeleiste.
+ */
 @Composable
 fun ExtraKeysScreen(
-    remote: SavedRemote,
+    extras: List<String>,
     handler: KeyHandler,
     onBack: () -> Unit,
     recording: RecordingBarState? = null,
 ) {
-    val extras = remember(remote) {
-        remote.keys.keys.filter(Keys::isExtra).sortedBy { Keys.extraLabel(it).lowercase() }
-    }
+    val res = LocalResources.current
     val backDesc = stringResource(R.string.cd_back)
     Column(
         Modifier
@@ -90,7 +90,7 @@ fun ExtraKeysScreen(
                 items(extras, key = { it }) { key ->
                     KeyButton(key, true, handler, Modifier.fillMaxWidth().height(64.dp), sendOnPress = false) {
                         Text(
-                            Keys.extraLabel(key),
+                            keyName(res, key),
                             color = RemoteColors.KeyText,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold,

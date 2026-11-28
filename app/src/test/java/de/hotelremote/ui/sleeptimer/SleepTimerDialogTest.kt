@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performTextInput
 import de.hotelremote.Keys
 import de.hotelremote.data.Automation
 import de.hotelremote.data.AutomationStep
+import de.hotelremote.data.SavedKeyDevice
 import de.hotelremote.data.SavedRemote
 import de.hotelremote.ir.IrSignal
 import de.hotelremote.sleeptimer.SleepAction
@@ -93,5 +94,14 @@ class SleepTimerDialogTest {
         assertEquals(42, remainingMinutes(42 * 60_000L - 1, 0))
         assertEquals(1, remainingMinutes(1, 0))
         assertEquals(0, remainingMinutes(0, 10))
+    }
+
+    @Test fun pureBoxRoomHasNoPowerOff() {
+        val box = SavedKeyDevice("Xfinity", "Code 2", mapOf(Keys.POWER to sig, Keys.POWER_OFF to sig))
+        val remote = SavedRemote(id = "b", lastUsed = 0, box = box, fan = box)
+        rule.setContent { HotelRemoteTheme { SleepTimerDialog(remote, onStart = { started = it }, onDismiss = {}) } }
+        rule.onNodeWithTag("timer_action_off").assertIsNotEnabled()
+        rule.onNodeWithTag("timer_start").assertIsNotEnabled()
+        assertNull(started)
     }
 }

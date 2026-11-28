@@ -13,6 +13,7 @@ import androidx.test.core.app.ApplicationProvider
 import de.hotelremote.Keys
 import de.hotelremote.R
 import de.hotelremote.data.RemoteStore
+import de.hotelremote.data.SavedKeyDevice
 import de.hotelremote.data.SavedRemote
 import de.hotelremote.ir.IrSignal
 import de.hotelremote.sleeptimer.FakeTransmitter
@@ -164,5 +165,26 @@ class QuickControlsTest {
         store.add(remote("r1", 1, Keys.POWER to 1, name = "Zimmer 412"))
         QuickControls.refresh(app)
         assertEquals("Zimmer 412", name())
+    }
+
+    /** Schnellsteuerung, Kachel, Widget und Sperrbildschirm bleiben TV-only: reine Receiver-/Ventilator-Räume senden nichts. */
+    @Test fun pureBoxAndFanRoomsSendNothingAndDoNotCrash() {
+        val device = SavedKeyDevice("Xfinity", "Code 2", mapOf(Keys.POWER to sig(5), Keys.VOL_UP to sig(6)))
+        val widgets = shadowOf(AppWidgetManager.getInstance(app))
+        widgets.createWidget(QuickWidgetProvider::class.java, R.layout.widget_quick)
+        QuickControls.settings(app).lockScreen = true
+        for ((i, room) in listOf(
+            SavedRemote(id = "b", name = "Box", lastUsed = 1, box = device),
+            SavedRemote(id = "f", name = "Fan", lastUsed = 2, fan = device),
+        ).withIndex()) {
+            store.add(room)
+            assertEquals(QuickResult.KEY_MISSING, QuickControls.send(app, QuickAction.POWER))
+            assertEquals(QuickResult.KEY_MISSING, QuickControls.send(app, QuickAction.VOL_UP))
+            QuickControls.refresh(app)
+            assertEquals(room.name, QuickControls.tileModel(app).subtitle)
+            assertEquals(i + 1, store.all().size)
+        }
+        assertNotNull(notifications.getNotification(QuickNotification.ID))
+        assertEquals(emptyList<Int>(), tx.sent)
     }
 }

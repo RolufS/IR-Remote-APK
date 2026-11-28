@@ -98,7 +98,9 @@ class RoomPagerTest {
                         onOpenList = {},
                         onMenu = {},
                         recording = recording,
-                        ac = if (withAc) AcPanel(acView(), { actions += it }, { holdSteps += it }, { holdEnds++ }, page, { pages += it }) else null,
+                        ac = if (withAc) AcPanel(acView(), { actions += it }, { holdSteps += it }, { holdEnds++ }) else null,
+                        page = page,
+                        onPage = { pages += it },
                     )
                 }
             }

@@ -1,6 +1,7 @@
 package de.hotelremote.quick
 
 import android.app.Application
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -11,6 +12,7 @@ import androidx.test.core.app.ApplicationProvider
 import de.hotelremote.Keys
 import de.hotelremote.R
 import de.hotelremote.data.RemoteStore
+import de.hotelremote.data.SavedKeyDevice
 import de.hotelremote.data.SavedRemote
 import de.hotelremote.ir.IrSignal
 import de.hotelremote.sleeptimer.FakeTransmitter
@@ -113,5 +115,24 @@ class LockScreenRemoteActivityTest {
         scenario.onActivity { activity = it }
         scenario.moveToState(Lifecycle.State.CREATED)
         assertTrue(activity!!.isFinishing)
+    }
+
+    /** Sperrbildschirm bleibt TV-only: ein reiner Receiver-Raum zeigt ausgegraute TV-Tasten und sendet nichts. */
+    @Test fun pureBoxRoomShowsOnlyDisabledTvKeys() {
+        store.add(
+            SavedRemote(
+                id = "b",
+                name = "Box",
+                lastUsed = 1,
+                box = SavedKeyDevice("Xfinity", "Code 2", mapOf(Keys.POWER to sig(7), Keys.GUIDE to sig(8))),
+            ),
+        )
+        QuickControls.settings(app).fullRemote = true
+        launch()
+        rule.onNodeWithText("Box").assertExists()
+        rule.onNodeWithTag("room_pager").assertDoesNotExist()
+        rule.onNodeWithTag("key_GUIDE").assertDoesNotExist()
+        rule.onNodeWithTag("key_POWER").assertIsNotEnabled()
+        assertTrue(tx.sent.isEmpty())
     }
 }

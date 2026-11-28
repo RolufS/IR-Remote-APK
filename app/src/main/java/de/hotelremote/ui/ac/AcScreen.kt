@@ -51,7 +51,6 @@ import de.hotelremote.R
 import de.hotelremote.data.acTempText
 import de.hotelremote.ui.AcAction
 import de.hotelremote.ui.AcView
-import de.hotelremote.data.RoomPage
 import de.hotelremote.ui.remote.KeyBrush
 import de.hotelremote.ui.remote.KeyShape
 import de.hotelremote.ui.remote.PowerBrush
@@ -62,8 +61,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Klimaanlage eines Raums für den Fernbedienungs-Bildschirm: Anzeige, Bedienung und (bei Raum mit Fernseher)
- * die zuletzt gezeigte Wischseite.
+ * Klimaanlage eines Raums für den Fernbedienungs-Bildschirm: Anzeige und Bedienung.
  */
 class AcPanel(
     val view: AcView,
@@ -71,8 +69,6 @@ class AcPanel(
     /** Schritt einer gehaltenen −/+-Taste (nur anzeigen); nach dem Loslassen folgt [onHoldEnd]. */
     val onHoldStep: (AcAction) -> Unit = onAction,
     val onHoldEnd: () -> Unit = {},
-    val page: RoomPage = RoomPage.TV,
-    val onPage: (RoomPage) -> Unit = {},
     /** Außentemperatur und Klima-Automatik; null = ohne (nur Platz frei gehalten). */
     val climate: AcClimate? = null,
 )

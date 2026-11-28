@@ -182,7 +182,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), KeyHandler, SleepT
     fun resumeClimate() {
         val s = controller.state.value
         val room = s.current
-        val acVisible = s.screen == Screen.Remote && room?.ac != null && (!room.hasTv || room.lastPage == RoomPage.AC)
+        val acVisible = s.screen == Screen.Remote && room?.shownPage == RoomPage.AC
         // Dateien lesen, Alarm und Benachrichtigung nicht auf dem Main-Thread.
         viewModelScope.launch(Dispatchers.IO) {
             climate.resumed()
@@ -228,6 +228,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app), KeyHandler, SleepT
     override fun press(key: String) = controller.press(key)
 
     override fun hold(key: String): Job? = controller.hold(key)
+
+    /** Sendet die Tasten des Receivers des aktuellen Raums (aus dessen Signalen). */
+    val boxKeys: KeyHandler = DeviceKeys(RoomPage.BOX)
+
+    /** Sendet die Tasten des Ventilators des aktuellen Raums. */
+    val fanKeys: KeyHandler = DeviceKeys(RoomPage.FAN)
+
+    /** Tasten des Geräts [page] im aktuellen Raum (TV: dieses ViewModel). */
+    fun keysFor(page: RoomPage): KeyHandler = when (page) {
+        RoomPage.BOX -> boxKeys
+        RoomPage.FAN -> fanKeys
+        else -> this
+    }
+
+    private inner class DeviceKeys(private val device: RoomPage) : KeyHandler {
+        override fun press(key: String) = controller.press(key, device)
+
+        override fun hold(key: String): Job? = controller.hold(key, device)
+    }
 
     override fun onCleared() {
         controller.close()

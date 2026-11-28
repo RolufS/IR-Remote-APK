@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.hotelremote.R
+import de.hotelremote.ui.remote.nameRes
 import de.hotelremote.data.SavedRemote
 import de.hotelremote.ui.DeviceKind
 import de.hotelremote.ui.backArrow
@@ -211,7 +212,7 @@ fun RemoteListScreen(
 
     removeFor?.let { (id, kind) ->
         val r = remotes.firstOrNull { it.id == id } ?: return@let
-        val last = if (kind == DeviceKind.TV) r.ac == null else !r.hasTv
+        val last = r.devices.all { it == kind.page }
         AlertDialog(
             onDismissRequest = { removeFor = null },
             text = {
@@ -257,12 +258,9 @@ fun ReplaceAcDialog(roomTitle: String, onConfirm: () -> Unit, onDismiss: () -> U
     )
 }
 
-/** „TV · Klima“: die Geräte des Raums. */
+/** „TV · Receiver · Klima“: die Geräte des Raums. */
 @Composable
-private fun devicesLine(r: SavedRemote): String = listOfNotNull(
-    stringResource(R.string.room_page_tv).takeIf { r.hasTv },
-    stringResource(R.string.room_page_ac).takeIf { r.ac != null },
-).joinToString(" · ")
+private fun devicesLine(r: SavedRemote): String = r.devices.map { stringResource(it.nameRes) }.joinToString(" · ")
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable

@@ -57,6 +57,7 @@ import de.hotelremote.ui.language.AppLanguages
 import de.hotelremote.ui.language.LanguageScreen
 import de.hotelremote.ui.quick.QuickControlsScreen
 import de.hotelremote.ui.remote.ExtraKeysScreen
+import de.hotelremote.ui.remote.extraKeys
 import de.hotelremote.ui.remote.QuickSheet
 import de.hotelremote.ui.remote.RemoteMenu
 import de.hotelremote.ui.remote.RemoteScreen
@@ -121,7 +122,7 @@ fun App(vm: AppViewModel, onExit: () -> Unit) {
         }
     }
     // Klima-Seite sichtbar: Außentemperatur erneuern, wenn sie älter als 15 min ist.
-    val acVisible = state.screen == Screen.Remote && state.current?.let { it.ac != null && (!it.hasTv || it.lastPage == RoomPage.AC) } == true
+    val acVisible = state.screen == Screen.Remote && state.current?.shownPage == RoomPage.AC
     LaunchedEffect(acVisible, state.current?.id, weather.active) {
         if (acVisible) vm.climate.acScreenShown()
     }
@@ -241,7 +242,16 @@ fun App(vm: AppViewModel, onExit: () -> Unit) {
                 onWeatherSetup = { c.show(Screen.WeatherSetup(returnTo = Screen.AcAuto, startAutoFor = current.id)) },
                 onBack = { c.show(Screen.Remote) },
             )
-            state.screen == Screen.ExtraKeys -> ExtraKeysScreen(current, vm, onBack = { c.show(Screen.Remote) }, recording = recording)
+            state.screen == Screen.ExtraKeys -> {
+                // Weitere Tasten des sichtbaren Geräts; Klima-Seite und Aufnahme: die des Fernsehers.
+                val device = current.shownPage.takeIf { recording == null && it != RoomPage.AC } ?: RoomPage.TV
+                ExtraKeysScreen(
+                    extras = remember(current, device) { extraKeys(current.keysOf(device).keys, receiver = device == RoomPage.BOX) },
+                    handler = vm.keysFor(device),
+                    onBack = { c.show(Screen.Remote) },
+                    recording = recording,
+                )
+            }
             state.screen == Screen.Automations -> AutomationListScreen(
                 automations = current.automations,
                 progress = progress,
@@ -305,14 +315,16 @@ fun App(vm: AppViewModel, onExit: () -> Unit) {
                 },
                 onQuick = { quickOpen = true },
                 recording = recording,
+                box = vm.boxKeys,
+                fan = vm.fanKeys,
+                page = current.lastPage,
+                onPage = { c.showRoomPage(current.id, it) },
                 ac = remember(current.ac) { c.acView(current) }?.let { view ->
                     AcPanel(
                         view = view,
                         onAction = c::ac,
                         onHoldStep = c::acHoldStep,
                         onHoldEnd = c::acHoldEnd,
-                        page = current.lastPage ?: RoomPage.TV,
-                        onPage = { c.showRoomPage(current.id, it) },
                         climate = AcClimate(
                             weather = weather,
                             refreshing = weatherUi.refreshing,

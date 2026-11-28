@@ -53,6 +53,18 @@ fun keyName(res: Resources, key: String): String {
         Keys.GREEN -> R.string.cd_color_green
         Keys.YELLOW -> R.string.cd_color_yellow
         Keys.BLUE -> R.string.cd_color_blue
+        Keys.GUIDE -> R.string.key_guide
+        Keys.PLAY -> R.string.key_play
+        Keys.PAUSE -> R.string.key_pause
+        Keys.PLAY_PAUSE -> R.string.key_play_pause
+        Keys.STOP -> R.string.key_stop
+        Keys.REC -> R.string.key_rec
+        Keys.REWIND -> R.string.key_rewind
+        Keys.FORWARD -> R.string.key_forward
+        Keys.FAV -> R.string.key_fav
+        Keys.TEXT -> R.string.key_text
+        Keys.AUDIO -> R.string.key_audio
+        Keys.SUBTITLE -> R.string.key_subtitle
         else -> return key
     }
     return res.getString(id)

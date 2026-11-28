@@ -22,6 +22,7 @@ import de.hotelremote.R
 import de.hotelremote.data.SavedRemote
 import de.hotelremote.ir.SignalSender
 import de.hotelremote.ui.remote.ExtraKeysScreen
+import de.hotelremote.ui.remote.extraKeys
 import de.hotelremote.ui.remote.KeyHandler
 import de.hotelremote.ui.remote.RemoteMenu
 import de.hotelremote.ui.remote.RemoteScreen
@@ -63,7 +64,7 @@ class LockScreenRemoteActivity : AppCompatActivity() {
                 var extras by rememberSaveable { mutableStateOf(false) }
                 BackHandler(enabled = extras) { extras = false }
                 if (extras) {
-                    ExtraKeysScreen(remote, handler, onBack = { extras = false })
+                    ExtraKeysScreen(extraKeys(remote.keys.keys), handler, onBack = { extras = false })
                 } else {
                     RemoteScreen(
                         remote = remote,
