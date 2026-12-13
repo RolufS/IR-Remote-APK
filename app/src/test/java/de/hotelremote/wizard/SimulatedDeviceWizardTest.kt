@@ -8,13 +8,25 @@ import de.hotelremote.data.CodeRepository
 import de.hotelremote.data.ScanEntry
 import de.hotelremote.ir.IrSignal
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import kotlin.math.abs
 
-private fun sig(n: Int) = IrSignal(freq = 38000, frame = listOf(n), periodMs = 100)
+/** Befehl [n] als acht Bits (kurz/lang, wie NEC); [scale]: dieselbe Taste mit anderen Zeiten aufgezeichnet. */
+private fun sig(n: Int, scale: Double = 1.0) = IrSignal(
+    freq = 38000,
+    frame = (7 downTo 0).flatMap { bit -> listOf(560, if (n shr bit and 1 == 1) 1690 else 560) }.map { (it * scale).toInt() },
+    periodMs = 100,
+)
+
+/** Wie ein echter Empfänger: derselbe Befehl, wenn jede Zeit um höchstens 20 % abweicht. */
+private fun IrSignal.sameCommand(other: IrSignal?): Boolean =
+    other != null && frame.size == other.frame.size &&
+        frame.zip(other.frame).all { (a, b) -> abs(a - b) <= 0.2 * maxOf(a, b) }
 
 /**
  * Receiver oder Ventilator, der auf die Signale von [keys] hört. Ausgeschaltet reagiert er nur auf Ein/Aus und Ein
@@ -25,7 +37,7 @@ private class SimulatedDevice(private val keys: Map<String, IrSignal>, var on: B
 
     /** true, wenn sichtbar etwas passiert ist. */
     fun receive(signal: IrSignal?): Boolean {
-        val hit = keys.filterValues { it == signal }.keys
+        val hit = keys.filterValues { it.sameCommand(signal) }.keys
         val before = on
         when {
             Keys.POWER in hit -> on = !on
@@ -47,9 +59,11 @@ private class HonestUser(private val m: WizardMachine, private val keys: WizardK
     /** Bestätigungsschritte, in denen er das Gerät erst wieder einschalten musste. */
     var turnedOn = 0
     var confirms = 0
+    private val startOn = device.on
 
+    /** Bis zum Speichern; nach abgelehnten Suchlauf-Kandidaten setzt er den Suchlauf fort. */
     fun finish(): WizardState {
-        repeat(500) {
+        repeat(2000) {
             when (val s = m.state) {
                 is WizardState.Scanning -> if (device.receive(m.currentScanSignal())) m.stopScan() else m.scanAdvance()
                 is WizardState.TestCode -> {
@@ -66,6 +80,12 @@ private class HonestUser(private val m: WizardMachine, private val keys: WizardK
                         assertEquals("Einschalten lässt den Schritt stehen", s, m.state)
                     }
                     m.answer(device.receive(m.testSignal()))
+                }
+                is WizardState.NoMatch -> {
+                    val at = s.canResumeScanAt ?: return s
+                    // Der Hinweis vor dem Suchlauf nennt den Ausgangszustand.
+                    device.on = startOn
+                    m.startScan(at)
                 }
                 else -> return s
             }
@@ -119,7 +139,8 @@ class SimulatedDeviceWizardTest {
 
     @Test fun togglingFan() {
         val scan = run(Way.SCAN, WizardKeys.FAN, toggleFan, on = false, otherFan, toggleFan)
-        assertEquals("Suchlauf und Aus-Prüfung genügen ohne Geschwister", 0, scan.confirms)
+        assertEquals("auch ohne Geschwister bestätigt", 1, scan.confirms)
+        assertEquals("nach der Aus-Prüfung ist er aus", 1, scan.turnedOn)
         val wasOn = run(Way.BRAND, WizardKeys.FAN, toggleFan, on = true, otherFan, toggleFan)
         assertEquals("der Test hat ihn ausgeschaltet", 1, wasOn.turnedOn)
         val wasOff = run(Way.BRAND, WizardKeys.FAN, toggleFan, on = false, otherFan, toggleFan)
@@ -138,7 +159,9 @@ class SimulatedDeviceWizardTest {
     @Test fun togglingReceiver() {
         // Der Hinweis verlangt „eingeschaltet“; auch ein ausgeschalteter wird gefunden.
         for (on in listOf(true, false)) {
-            assertEquals(0, run(Way.SCAN, WizardKeys.BOX, toggleBox, on, otherBox, toggleBox).confirms)
+            val scan = run(Way.SCAN, WizardKeys.BOX, toggleBox, on, otherBox, toggleBox)
+            assertEquals("auch ohne Geschwister bestätigt", 1, scan.confirms)
+            assertEquals(if (on) 0 else 1, scan.turnedOn)
             val brand = run(Way.BRAND, WizardKeys.BOX, toggleBox, on, otherBox, toggleBox)
             assertEquals(if (on) 1 else 0, brand.turnedOn)
         }
@@ -170,6 +193,21 @@ class SimulatedDeviceWizardTest {
         }
     }
 
+    /**
+     * Gleicher Ein/Aus-Befehl mit 5 % anderen Zeiten: verschiedene Signale, also keine Geschwister, aber das Gerät
+     * reagiert auf beide. Erst Schwenken trennt die Code-Sätze.
+     */
+    @Test fun nearlyEqualPowerTimingIsSeparatedByConfirm() {
+        val recordedElsewhere = mapOf(Keys.POWER to sig(10, scale = 1.05), Keys.FAN_OSC to sig(99))
+        assertNotEquals(recordedElsewhere.getValue(Keys.POWER), toggleFan.getValue(Keys.POWER))
+        for ((way, on) in listOf(Way.SCAN to false, Way.BRAND to true, Way.BRAND to false)) {
+            val user = run(way, WizardKeys.FAN, toggleFan, on, recordedElsewhere, toggleFan)
+            assertEquals("$way: erst der falsche, dann der richtige", 2, user.confirms)
+        }
+        val box = mapOf(Keys.POWER to sig(50, scale = 1.05), Keys.CH_UP to sig(99))
+        for (on in listOf(true, false)) run(Way.SCAN, WizardKeys.BOX, toggleBox, on, box, toggleBox)
+    }
+
     @Test fun everyShippedFanIsFound() = shipped(CodeDatabase.FAN, WizardKeys.FAN)
 
     @Test fun everyShippedReceiverIsFound() = shipped(CodeDatabase.BOX, WizardKeys.BOX)
@@ -177,7 +215,7 @@ class SimulatedDeviceWizardTest {
     /** Mit den Tasten des Assistenten nicht zu unterscheiden: Testtaste und (falls vorhanden) Bestätigungstaste wirken auch am echten Gerät. */
     private fun sameAsTested(saved: Map<String, IrSignal>, real: Map<String, IrSignal>, keys: WizardKeys): Boolean {
         val tested = listOfNotNull(keys.test.first { it in saved }, keys.confirm.firstOrNull { it in saved })
-        return tested.all { real.containsValue(saved.getValue(it)) }
+        return tested.all { key -> real.values.any { it.sameCommand(saved.getValue(key)) } }
     }
 
     /** Jeder mitgelieferte Code-Satz als echtes Gerät, über jede seiner Marken (an und aus) und den Suchlauf (aus). */
@@ -190,7 +228,7 @@ class SimulatedDeviceWizardTest {
                 val end = HonestUser(m, keys, SimulatedDevice(real, on)).finish()
                 when {
                     end !is WizardState.Save -> failed += "$label an=$on: $end"
-                    end.keys != real && !sameAsTested(end.keys, real, keys) -> failed += "$label an=$on: falscher Code-Satz"
+                    !sameAsTested(end.keys, real, keys) -> failed += "$label an=$on: falscher Code-Satz"
                 }
             }
             repo.brands().forEach { brand ->

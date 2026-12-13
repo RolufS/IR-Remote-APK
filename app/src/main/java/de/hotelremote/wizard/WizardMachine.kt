@@ -36,8 +36,6 @@ class WizardKeys(
      * ausgeschaltet haben kann und es dann auf nichts anderes reagiert; leer = nicht angeboten (Fernseher).
      */
     val turnOn: List<String> = emptyList(),
-    /** Auch einen Suchlauf-Treffer ohne Geschwister bestätigen; sonst genügen Suchlauf und Prüfung. */
-    val confirmLoneScanHit: Boolean = true,
 ) {
     /** Die Testtaste schaltet nur ein: sichtbar wirkt sie nur, wenn das Gerät vorher aus ist (nur mit [turnOn]). */
     fun needsDeviceOff(testKey: String): Boolean = testKey in turnOn && testKey != Keys.POWER
@@ -61,7 +59,6 @@ class WizardKeys(
             scanConfirm = listOf(Keys.CH_UP, Keys.VOL_UP),
             inputs = false,
             turnOn = listOf(Keys.POWER_ON, Keys.POWER),
-            confirmLoneScanHit = false,
         )
 
         /**
@@ -76,7 +73,6 @@ class WizardKeys(
             scanConfirm = listOf(Keys.FAN_OSC, Keys.FAN_SPEED, Keys.FAN_MODE),
             inputs = false,
             turnOn = listOf(Keys.POWER_ON, Keys.POWER) + Keys.FAN_ABSOLUTE_SPEEDS,
-            confirmLoneScanHit = false,
         )
     }
 }
@@ -246,15 +242,15 @@ class WizardMachine(private val data: WizardData, private val device: WizardKeys
     }
 
     /**
-     * Bestätigungsschritt, falls der Code-Satz eine Bestätigungstaste hat; sonst gilt er als angenommen, ebenso ein
-     * Suchlauf-Treffer ohne Geschwister bei Receiver und Ventilator ([WizardKeys.confirmLoneScanHit]).
+     * Bestätigungsschritt, falls der Code-Satz eine Bestätigungstaste hat; sonst gilt er als angenommen. Auch ein
+     * Suchlauf-Treffer ohne Geschwister wird bestätigt: andere Code-Sätze können denselben Ein/Aus-Befehl mit leicht
+     * anderen Zeiten enthalten und gelten dann nicht als Geschwister.
      */
     private fun offer(brandId: Long, codeSetId: Long, fromScan: Boolean) {
         val confirmKeys = if (fromScan) device.scanConfirm else device.confirm
         val setKeys = data.keys(codeSetId)
         val confirmKey = confirmKeys.firstOrNull { it in setKeys }
-        val verifiedByScan = fromScan && scanGroup.size == 1 && !device.confirmLoneScanHit
-        if (confirmKey != null && !verifiedByScan) {
+        if (confirmKey != null) {
             state = WizardState.Confirm(brandId, codeSetId, confirmKey, fromScan)
         } else {
             enterInputs(brandId, codeSetId)
