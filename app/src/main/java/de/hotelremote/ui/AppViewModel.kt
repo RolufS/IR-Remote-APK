@@ -80,6 +80,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app), KeyHandler, SleepT
         recorderClock = SystemClock::elapsedRealtime,
         openAcCatalog = { AcCodeDatabase.open(app) },
         stopAcAuto = climate::stopAutoFor,
+        openKeyCatalog = { kind ->
+            val name = if (kind == DeviceKind.FAN) CodeDatabase.FAN else CodeDatabase.BOX
+            CodeRepository(CodeDatabase.open(app, name = name), CodeRepository.KEY_DEVICE_SIBLING_KEYS)
+        },
     )
 
     private val timerScheduler = SleepTimerGraph.scheduler(app)

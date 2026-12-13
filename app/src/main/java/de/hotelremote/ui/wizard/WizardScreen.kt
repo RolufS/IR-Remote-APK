@@ -1,6 +1,7 @@
 package de.hotelremote.ui.wizard
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -52,6 +53,8 @@ import de.hotelremote.Keys
 import de.hotelremote.R
 import de.hotelremote.data.Brand
 import de.hotelremote.data.SavedRemote
+import de.hotelremote.ui.DeviceKind
+import de.hotelremote.ui.fan.iconOf as fanIconOf
 import de.hotelremote.ui.remote.KeyBrush
 import de.hotelremote.ui.remote.NoIrBanner
 import de.hotelremote.ui.remote.PowerIcon
@@ -82,9 +85,12 @@ fun WizardScreen(
     onBack: () -> Unit,
     /** Link „Sprache“ auf der Markenwahl; ohne Angabe kein Link. */
     onLanguage: (() -> Unit)? = null,
-    /** Titel des Raums, zu dem der Fernseher hinzugefügt wird (dann kein Namensfeld); null = neuer Raum. */
+    /** Titel des Raums, zu dem das Gerät hinzugefügt wird (dann kein Namensfeld); null = neuer Raum. */
     addingTo: String? = null,
+    /** Eingerichtetes Gerät: Fernseher, Receiver oder Ventilator (Texte, TV-aus-Modus, Prüfpunkte beim Speichern). */
+    device: DeviceKind = DeviceKind.TV,
 ) {
+    val texts = wizardTexts(device)
     // Hinweis vor dem Suchlauf: lokaler Zwischenschritt, kein Zustand des Automaten.
     var intro by rememberSaveable { mutableStateOf(false) }
     // Position, an der nach dem Hinweis fortgesetzt wird (null: von vorn).
@@ -104,27 +110,28 @@ fun WizardScreen(
         if (!irAvailable) NoIrBanner()
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (showIntro) {
-                ScanIntro(onStart = {
+                ScanIntro(texts, onStart = {
                     intro = false
                     val at = introResumeAt
                     if (at != null) onResumeScan(at) else onStartScan()
                 })
             } else {
                 when (state) {
-                    WizardState.PickBrand -> PickBrand(brands, onPickBrand, onLanguage, onUnknown = {
+                    WizardState.PickBrand -> PickBrand(texts, brands, onPickBrand, onLanguage, onUnknown = {
                         introResumeAt = null
                         intro = true
                     })
                     is WizardState.TestCode -> TestCode(
                         state,
+                        texts,
                         brandName = brands.firstOrNull { it.id == state.brandId }?.name.orEmpty(),
-                        onTest = onTest, onAnswer = onAnswer, onTvOff = onTvOff,
+                        onTest = onTest, onAnswer = onAnswer, onTvOff = onTvOff.takeIf { device == DeviceKind.TV },
                     )
-                    is WizardState.Confirm -> Confirm(state, onTest, onAnswer)
-                    is WizardState.Scanning -> Scanning(state, onStopScan)
-                    is WizardState.ScanVerify -> ScanVerify(state, onTest, onAnswer)
+                    is WizardState.Confirm -> Confirm(state, texts, onTest, onAnswer)
+                    is WizardState.Scanning -> Scanning(state, texts, onStopScan)
+                    is WizardState.ScanVerify -> ScanVerify(state, texts, onTest, onAnswer)
                     is WizardState.TestInputs -> TestInputs(state, onTest, onAnswer)
-                    is WizardState.Save -> Save(state, savedRemotes, addingTo, onSave)
+                    is WizardState.Save -> Save(state, device, savedRemotes, addingTo, onSave)
                     is WizardState.NoMatch -> NoMatch(
                         state,
                         onOtherBrand = onBack,
@@ -158,6 +165,18 @@ fun WizardDbError(onBack: () -> Unit) {
         Box(Modifier.testTag("db_error")) { Title(stringResource(R.string.db_error)) }
         WizardButton(stringResource(R.string.cd_back), onBack, Modifier.fillMaxWidth())
     }
+}
+
+/** Code-Datenbank des Geräts wird noch geladen: nur der Hintergrund; Zurück geht. */
+@Composable
+fun WizardLoading(onBack: () -> Unit) {
+    BackHandler(onBack = onBack)
+    Box(
+        Modifier
+            .fillMaxSize()
+            .testTag("wizard_loading")
+            .background(Brush.verticalGradient(listOf(RemoteColors.BackgroundTop, RemoteColors.BackgroundBottom))),
+    )
 }
 
 // ---- Bausteine ----
@@ -247,31 +266,105 @@ internal fun ColumnScope.BigTestButton(label: String, onClick: () -> Unit, brush
     }
 }
 
-/** Testknopf für eine Taste aus [keyDisplay]; Ein/Aus erscheint als [PowerIcon]. */
+/**
+ * Testknopf für eine Taste aus [keyDisplay]; Ein/Aus erscheint als [PowerIcon], Ventilatortasten mit ihrem Symbol,
+ * feste Stufen als Ziffer.
+ */
 @Composable
-private fun ColumnScope.KeyTestButton(key: String, onClick: () -> Unit) =
-    BigTestButton(keyDisplay(key), onClick, icon = if (isPower(key)) PowerIcon else null)
+private fun ColumnScope.KeyTestButton(key: String, onClick: () -> Unit) {
+    val speed = Keys.FAN_ABSOLUTE_SPEEDS.indexOf(key)
+    when {
+        isPower(key) -> BigTestButton(keyDisplay(key), onClick, icon = PowerIcon)
+        speed >= 0 -> BigTestButton("${speed + 1}", onClick)
+        else -> BigTestButton(keyDisplay(key), onClick, icon = fanIconOf(key))
+    }
+}
 
 @Composable
 private fun keyDisplay(key: String): String = when (key) {
     Keys.MUTE -> stringResource(R.string.wiz_key_mute)
     Keys.VOL_DOWN -> stringResource(R.string.wiz_key_vol_down)
     Keys.VOL_UP -> stringResource(R.string.wiz_key_vol_up)
+    Keys.CH_UP -> stringResource(R.string.wiz_key_ch_up)
+    Keys.POWER_OFF -> stringResource(R.string.key_power_off)
+    Keys.FAN_OSC -> stringResource(R.string.fan_osc)
+    Keys.FAN_SPEED -> stringResource(R.string.fan_speed)
+    Keys.FAN_MODE -> stringResource(R.string.fan_mode)
+    in Keys.FAN_ABSOLUTE_SPEEDS -> stringResource(R.string.fan_speed_n, Keys.FAN_ABSOLUTE_SPEEDS.indexOf(key) + 1)
     else -> stringResource(R.string.wiz_key_power)
 }
 
-private fun isPower(key: String) = key == Keys.POWER || key == Keys.POWER_ON
+private fun isPower(key: String) = key == Keys.POWER || key == Keys.POWER_ON || key == Keys.POWER_OFF
+
+/** Gerätespezifische Texte des Assistenten. */
+internal class WizardTexts(
+    @StringRes val pickTitle: Int,
+    @StringRes val sectionRanked: Int,
+    @StringRes val testTitle: Int,
+    @StringRes val questionPower: Int,
+    @StringRes val questionSpeed: Int,
+    @StringRes val confirmQuestion: Int,
+    @StringRes val scanIntro: Int,
+    @StringRes val scanTitle: Int,
+    @StringRes val scanText: Int,
+    @StringRes val verifyTitle: Int,
+)
+
+internal fun wizardTexts(device: DeviceKind) = when (device) {
+    DeviceKind.BOX -> WizardTexts(
+        pickTitle = R.string.wiz_box_pick_title,
+        sectionRanked = R.string.acwiz_section_common,
+        testTitle = R.string.wiz_box_test_title,
+        questionPower = R.string.wiz_box_q_reacted,
+        questionSpeed = R.string.wiz_box_q_reacted,
+        confirmQuestion = R.string.wiz_box_q_reacted,
+        scanIntro = R.string.wiz_box_scan_intro,
+        scanTitle = R.string.wiz_box_scan_title,
+        scanText = R.string.wiz_box_scan_text,
+        verifyTitle = R.string.wiz_box_verify_title,
+    )
+    DeviceKind.FAN -> WizardTexts(
+        pickTitle = R.string.wiz_fan_pick_title,
+        sectionRanked = R.string.acwiz_section_common,
+        testTitle = R.string.wiz_fan_test_title,
+        questionPower = R.string.wiz_fan_q_power,
+        questionSpeed = R.string.wiz_fan_q_speed,
+        confirmQuestion = R.string.wiz_fan_q_reacted,
+        scanIntro = R.string.wiz_fan_scan_intro,
+        scanTitle = R.string.wiz_fan_scan_title,
+        scanText = R.string.wiz_fan_scan_text,
+        verifyTitle = R.string.wiz_fan_verify_title,
+    )
+    else -> WizardTexts(
+        pickTitle = R.string.wiz_pick_title,
+        sectionRanked = R.string.wiz_section_hotel,
+        testTitle = R.string.wiz_test_title,
+        questionPower = R.string.wiz_q_power,
+        questionSpeed = R.string.wiz_q_power,
+        confirmQuestion = R.string.wiz_confirm_question,
+        scanIntro = R.string.wiz_scan_intro,
+        scanTitle = R.string.wiz_scan_title,
+        scanText = R.string.wiz_scan_text,
+        verifyTitle = R.string.wiz_verify_title,
+    )
+}
 
 // ---- Bildschirme ----
 
 @Composable
-private fun PickBrand(brands: List<Brand>, onPick: (Long) -> Unit, onLanguage: (() -> Unit)?, onUnknown: () -> Unit) {
+private fun PickBrand(
+    texts: WizardTexts,
+    brands: List<Brand>,
+    onPick: (Long) -> Unit,
+    onLanguage: (() -> Unit)?,
+    onUnknown: () -> Unit,
+) {
     var query by rememberSaveable { mutableStateOf("") }
     val filtered = brands.filter { it.name.contains(query.trim(), ignoreCase = true) }
     val hotel = filtered.filter { it.hotelRank != null }.sortedBy { it.hotelRank }
     val all = filtered.sortedBy { it.name.lowercase() }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Title(stringResource(R.string.wiz_pick_title))
+        Title(stringResource(texts.pickTitle))
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
@@ -281,7 +374,7 @@ private fun PickBrand(brands: List<Brand>, onPick: (Long) -> Unit, onLanguage: (
         )
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             if (hotel.isNotEmpty()) {
-                item { Label(stringResource(R.string.wiz_section_hotel)) }
+                item { Label(stringResource(texts.sectionRanked)) }
                 items(hotel, key = { "h${it.id}" }) { BrandRow(it, onPick) }
             }
             if (all.isNotEmpty()) {
@@ -330,29 +423,32 @@ private fun BrandRow(brand: Brand, onPick: (Long) -> Unit) {
 @Composable
 private fun TestCode(
     s: WizardState.TestCode,
+    texts: WizardTexts,
     brandName: String,
     onTest: () -> Unit,
     onAnswer: (Boolean) -> Unit,
-    onTvOff: () -> Unit,
+    /** „Fernseher ist aus“; null = kein solcher Modus. */
+    onTvOff: (() -> Unit)?,
 ) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Header(
             stringResource(R.string.wiz_test_header, brandName, s.index + 1, s.total),
             progress = (s.index + 1).toFloat() / s.total,
         )
-        Title(stringResource(R.string.wiz_test_title, keyDisplay(s.testKey)))
+        Title(stringResource(texts.testTitle, keyDisplay(s.testKey)))
         KeyTestButton(s.testKey, onTest)
         Question(
             stringResource(
                 when (s.testKey) {
                     Keys.MUTE -> R.string.wiz_q_mute
                     Keys.VOL_DOWN -> R.string.wiz_q_vol_down
-                    else -> R.string.wiz_q_power
+                    in Keys.FAN_ABSOLUTE_SPEEDS -> texts.questionSpeed
+                    else -> texts.questionPower
                 },
             ),
         )
         NoYes(onAnswer, stringResource(R.string.wiz_no_next))
-        if (!isPower(s.testKey)) {
+        if (onTvOff != null && !isPower(s.testKey)) {
             Text(
                 stringResource(R.string.wiz_tv_off_link),
                 color = LinkColor, fontSize = 14.sp, textAlign = TextAlign.Center,
@@ -363,28 +459,28 @@ private fun TestCode(
 }
 
 @Composable
-private fun Confirm(s: WizardState.Confirm, onTest: () -> Unit, onAnswer: (Boolean) -> Unit) {
+private fun Confirm(s: WizardState.Confirm, texts: WizardTexts, onTest: () -> Unit, onAnswer: (Boolean) -> Unit) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Title(stringResource(R.string.wiz_confirm_title, keyDisplay(s.confirmKey)))
         KeyTestButton(s.confirmKey, onTest)
-        Question(stringResource(R.string.wiz_confirm_question))
+        Question(stringResource(texts.confirmQuestion))
         NoYes(onAnswer)
     }
 }
 
 @Composable
-private fun ScanIntro(onStart: () -> Unit) {
+private fun ScanIntro(texts: WizardTexts, onStart: () -> Unit) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)) {
-        Title(stringResource(R.string.wiz_scan_intro))
+        Title(stringResource(texts.scanIntro))
         WizardButton(stringResource(R.string.wiz_scan_start), onStart, Modifier.fillMaxWidth(), brush = SourceBrush)
     }
 }
 
 @Composable
-private fun Scanning(s: WizardState.Scanning, onStop: () -> Unit) {
+private fun Scanning(s: WizardState.Scanning, texts: WizardTexts, onStop: () -> Unit) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Title(stringResource(R.string.wiz_scan_title))
-        Sub(stringResource(R.string.wiz_scan_text))
+        Title(stringResource(texts.scanTitle))
+        Sub(stringResource(texts.scanText))
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             Box(
                 Modifier.size(180.dp).border(BorderStroke(4.dp, RemoteColors.SourceTop), CircleShape),
@@ -402,11 +498,11 @@ private fun Scanning(s: WizardState.Scanning, onStop: () -> Unit) {
 }
 
 @Composable
-private fun ScanVerify(s: WizardState.ScanVerify, onTest: () -> Unit, onAnswer: (Boolean) -> Unit) {
+private fun ScanVerify(s: WizardState.ScanVerify, texts: WizardTexts, onTest: () -> Unit, onAnswer: (Boolean) -> Unit) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Header(stringResource(R.string.wiz_verify_header, s.index + 1, s.candidates.size))
-        Title(stringResource(R.string.wiz_verify_title))
-        BigTestButton(stringResource(R.string.wiz_key_power), onTest, icon = PowerIcon)
+        Title(stringResource(texts.verifyTitle))
+        KeyTestButton(s.testKey, onTest)
         NoYes(onAnswer)
     }
 }
@@ -423,7 +519,13 @@ private fun TestInputs(s: WizardState.TestInputs, onTest: () -> Unit, onAnswer: 
 }
 
 @Composable
-private fun Save(s: WizardState.Save, savedRemotes: List<SavedRemote>, addingTo: String?, onSave: (String?, String) -> Unit) {
+private fun Save(
+    s: WizardState.Save,
+    device: DeviceKind,
+    savedRemotes: List<SavedRemote>,
+    addingTo: String?,
+    onSave: (String?, String) -> Unit,
+) {
     var brand by rememberSaveable(s.brandName) { mutableStateOf(s.brandName) }
     var name by rememberSaveable { mutableStateOf("") }
     Column(
@@ -431,8 +533,13 @@ private fun Save(s: WizardState.Save, savedRemotes: List<SavedRemote>, addingTo:
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Title(stringResource(R.string.wiz_save_title, s.brandName, s.codeLabel))
-        CheckLine(stringResource(R.string.wiz_save_sound), hasSoundKeys(s.keys), Modifier.testTag("check_sound"))
-        CheckLine(stringResource(R.string.wiz_save_hdmi), s.hasInputs, Modifier.testTag("check_hdmi"))
+        // Ton beim Fernseher und Receiver, HDMI direkt nur beim Fernseher.
+        if (device != DeviceKind.FAN) {
+            CheckLine(stringResource(R.string.wiz_save_sound), hasSoundKeys(s.keys), Modifier.testTag("check_sound"))
+        }
+        if (device == DeviceKind.TV) {
+            CheckLine(stringResource(R.string.wiz_save_hdmi), s.hasInputs, Modifier.testTag("check_hdmi"))
+        }
         Label(stringResource(R.string.wiz_field_brand))
         OutlinedTextField(brand, { brand = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
         if (addingTo != null) {

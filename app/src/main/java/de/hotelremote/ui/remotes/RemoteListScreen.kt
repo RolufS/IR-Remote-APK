@@ -53,8 +53,8 @@ private val RowColor = Color(0xFF36383D)
 private val CurrentRowColor = Color(0xFF45484F)
 
 /**
- * Liste der gespeicherten Räume: Tippen wechselt, langes Drücken öffnet Umbenennen, Geräte hinzufügen/entfernen
- * und Löschen. Entfernen des letzten Geräts löscht den Raum (die Rückfrage sagt das).
+ * Liste der gespeicherten Räume mit ihren Geräten: Tippen wechselt, langes Drücken öffnet Umbenennen, „Geräte
+ * verwalten“ ([RoomDevicesDialog]) und Löschen.
  */
 @Composable
 fun RemoteListScreen(
@@ -71,8 +71,7 @@ fun RemoteListScreen(
     var actionsFor by rememberSaveable { mutableStateOf<String?>(null) }
     var renameFor by rememberSaveable { mutableStateOf<String?>(null) }
     var deleteFor by rememberSaveable { mutableStateOf<String?>(null) }
-    var replaceAcFor by rememberSaveable { mutableStateOf<String?>(null) }
-    var removeFor by rememberSaveable { mutableStateOf<Pair<String, DeviceKind>?>(null) }
+    var devicesFor by rememberSaveable { mutableStateOf<String?>(null) }
     val backDesc = stringResource(R.string.cd_back)
     Column(
         Modifier
@@ -140,14 +139,7 @@ fun RemoteListScreen(
             text = {
                 Column {
                     Action(R.string.list_rename, "action_rename") { renameFor = r.id }
-                    if (r.ac != null) {
-                        Action(R.string.menu_replace_ac, "action_add_ac") { replaceAcFor = r.id }
-                    } else {
-                        Action(R.string.menu_add_ac, "action_add_ac") { onAddDevice(r.id, DeviceKind.AC) }
-                    }
-                    if (!r.hasTv) Action(R.string.menu_add_tv, "action_add_tv") { onAddDevice(r.id, DeviceKind.TV) }
-                    if (r.hasTv) Action(R.string.list_remove_tv, "action_remove_tv") { removeFor = r.id to DeviceKind.TV }
-                    if (r.ac != null) Action(R.string.list_remove_ac, "action_remove_ac") { removeFor = r.id to DeviceKind.AC }
+                    Action(R.string.menu_devices, "action_devices") { devicesFor = r.id }
                     Action(R.string.list_delete, "action_delete") { deleteFor = r.id }
                 }
             },
@@ -199,66 +191,17 @@ fun RemoteListScreen(
         )
     }
 
-    remotes.firstOrNull { it.id == replaceAcFor }?.let { r ->
-        ReplaceAcDialog(
-            r.title,
-            onConfirm = {
-                replaceAcFor = null
-                onAddDevice(r.id, DeviceKind.AC)
-            },
-            onDismiss = { replaceAcFor = null },
-        )
-    }
-
-    removeFor?.let { (id, kind) ->
-        val r = remotes.firstOrNull { it.id == id } ?: return@let
-        val last = r.devices.all { it == kind.page }
-        AlertDialog(
-            onDismissRequest = { removeFor = null },
-            text = {
-                Text(
-                    stringResource(
-                        when {
-                            last -> R.string.list_remove_last_confirm
-                            kind == DeviceKind.TV -> R.string.list_remove_tv_confirm
-                            else -> R.string.list_remove_ac_confirm
-                        },
-                        r.title,
-                    ),
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        removeFor = null
-                        onRemoveDevice(id, kind)
-                    },
-                    modifier = Modifier.testTag("remove_confirm"),
-                ) { Text(stringResource(if (last) R.string.list_delete else R.string.list_remove)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { removeFor = null }) { Text(stringResource(R.string.list_cancel)) }
-            },
+    remotes.firstOrNull { it.id == devicesFor }?.let { r ->
+        RoomDevicesDialog(
+            r,
+            onAdd = { onAddDevice(r.id, it) },
+            onRemove = { onRemoveDevice(r.id, it) },
+            onDismiss = { devicesFor = null },
         )
     }
 }
 
-/** Rückfrage vor „Klimaanlage ersetzen“: ersetzt wird erst beim Speichern der neuen. */
-@Composable
-fun ReplaceAcDialog(roomTitle: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        text = { Text(stringResource(R.string.replace_ac_confirm, roomTitle)) },
-        confirmButton = {
-            TextButton(onClick = onConfirm, modifier = Modifier.testTag("replace_ac_confirm")) {
-                Text(stringResource(R.string.replace_ac))
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.list_cancel)) } },
-    )
-}
-
-/** „TV · Receiver · Klima“: die Geräte des Raums. */
+/** „TV · Receiver · Klima · Ventilator“: die Geräte des Raums. */
 @Composable
 private fun devicesLine(r: SavedRemote): String = r.devices.map { stringResource(it.nameRes) }.joinToString(" · ")
 

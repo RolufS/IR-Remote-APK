@@ -62,7 +62,7 @@ import de.hotelremote.ui.remote.QuickSheet
 import de.hotelremote.ui.remote.RemoteMenu
 import de.hotelremote.ui.remote.RemoteScreen
 import de.hotelremote.ui.remotes.RemoteListScreen
-import de.hotelremote.ui.remotes.ReplaceAcDialog
+import de.hotelremote.ui.remotes.RoomDevicesDialog
 import de.hotelremote.ui.sleeptimer.SleepTimerDialog
 import de.hotelremote.ui.sleeptimer.SleepTimerStartFlow
 import de.hotelremote.ui.sleeptimer.TimerRequest
@@ -71,6 +71,7 @@ import de.hotelremote.ui.theme.RemoteColors
 import de.hotelremote.ui.wizard.AcWizardScreen
 import de.hotelremote.ui.wizard.DeviceChoiceScreen
 import de.hotelremote.ui.wizard.WizardDbError
+import de.hotelremote.ui.wizard.WizardLoading
 import de.hotelremote.ui.wizard.WizardScreen
 
 /** Wählt den Bildschirm nach dem Zustand des ViewModels; Fehlermeldungen als Snackbar. [onExit] verlässt die App. */
@@ -88,8 +89,8 @@ fun App(vm: AppViewModel, onExit: () -> Unit) {
     val weatherUi by vm.climate.ui.collectAsStateWithLifecycle()
     val acAutoRun by vm.climate.run.collectAsStateWithLifecycle()
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
-    // ⋮ „Klimaanlage ersetzen“: Rückfrage für diesen Raum.
-    var replaceAcFor by rememberSaveable { mutableStateOf<String?>(null) }
+    // ⋮ „Geräte verwalten“ für diesen Raum.
+    var devicesFor by rememberSaveable { mutableStateOf<String?>(null) }
     val addingTo = state.wizardRoom?.let { id -> state.remotes.firstOrNull { it.id == id }?.title }
     val recording = state.recording?.let { r ->
         val count = recordedSteps.size - r.existingCount
@@ -183,10 +184,11 @@ fun App(vm: AppViewModel, onExit: () -> Unit) {
                 addingTo = addingTo,
                 stepSent = state.acStepSent,
             )
-            state.screen == Screen.Wizard && state.dbError -> WizardDbError(onBack = wizardBack)
+            state.screen == Screen.Wizard && state.wizardLoading -> WizardLoading(onBack = wizardBack)
+            state.screen == Screen.Wizard && state.wizardDbError -> WizardDbError(onBack = wizardBack)
             state.screen == Screen.Wizard -> WizardScreen(
                 state = state.wizard,
-                brands = state.brands,
+                brands = state.wizardBrands,
                 irAvailable = state.irAvailable,
                 savedRemotes = state.remotes,
                 onPickBrand = c::pickBrand,
@@ -200,6 +202,7 @@ fun App(vm: AppViewModel, onExit: () -> Unit) {
                 onBack = wizardBack,
                 onLanguage = c::openLanguage,
                 addingTo = addingTo,
+                device = state.wizardDevice,
             )
             state.screen == Screen.RemoteList -> RemoteListScreen(
                 remotes = state.remotes,
@@ -306,9 +309,7 @@ fun App(vm: AppViewModel, onExit: () -> Unit) {
                         RemoteMenu.AUTOMATIONS -> c.show(Screen.Automations)
                         RemoteMenu.QUICK_CONTROLS -> c.show(Screen.QuickControls)
                         RemoteMenu.WIZARD -> c.openWizard()
-                        RemoteMenu.ADD_AC ->
-                            if (current.ac != null) replaceAcFor = current.id else c.addDevice(current.id, DeviceKind.AC)
-                        RemoteMenu.ADD_TV -> c.addDevice(current.id, DeviceKind.TV)
+                        RemoteMenu.DEVICES -> devicesFor = current.id
                         RemoteMenu.LANGUAGE -> c.openLanguage()
                         RemoteMenu.ABOUT -> c.show(Screen.About)
                     }
@@ -400,14 +401,12 @@ fun App(vm: AppViewModel, onExit: () -> Unit) {
                 },
             )
         }
-        state.remotes.firstOrNull { it.id == replaceAcFor }?.takeIf { state.screen == Screen.Remote }?.let { r ->
-            ReplaceAcDialog(
-                r.title,
-                onConfirm = {
-                    replaceAcFor = null
-                    c.addDevice(r.id, DeviceKind.AC)
-                },
-                onDismiss = { replaceAcFor = null },
+        state.remotes.firstOrNull { it.id == devicesFor }?.takeIf { state.screen == Screen.Remote }?.let { r ->
+            RoomDevicesDialog(
+                r,
+                onAdd = { c.addDevice(r.id, it) },
+                onRemove = { c.removeDevice(r.id, it) },
+                onDismiss = { devicesFor = null },
             )
         }
         timerRequest?.let { request ->

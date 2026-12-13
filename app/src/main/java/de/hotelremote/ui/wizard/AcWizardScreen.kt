@@ -41,7 +41,6 @@ import androidx.compose.ui.unit.sp
 import de.hotelremote.R
 import de.hotelremote.data.AcBrand
 import de.hotelremote.data.acTempText
-import de.hotelremote.ui.DeviceKind
 import de.hotelremote.ui.ac.fanName
 import de.hotelremote.ui.ac.label
 import de.hotelremote.ui.ac.modeName
@@ -53,7 +52,7 @@ import de.hotelremote.wizard.AcWizardState
 
 /** Hintergrund und Ränder wie im TV-Assistenten. */
 @Composable
-private fun WizardFrame(irAvailable: Boolean = true, content: @Composable () -> Unit) {
+internal fun WizardFrame(irAvailable: Boolean = true, content: @Composable () -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
@@ -67,28 +66,8 @@ private fun WizardFrame(irAvailable: Boolean = true, content: @Composable () -> 
     }
 }
 
-/** Start eines neuen Raums: Fernseher oder Klimaanlage einrichten. */
 @Composable
-fun DeviceChoiceScreen(onChoose: (DeviceKind) -> Unit, onBack: () -> Unit, onLanguage: (() -> Unit)? = null) {
-    BackHandler(onBack = onBack)
-    WizardFrame {
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)) {
-            Title(stringResource(R.string.wiz_device_title))
-            WizardButton(
-                stringResource(R.string.wiz_device_tv), { onChoose(DeviceKind.TV) },
-                Modifier.fillMaxWidth().height(72.dp).testTag("choose_tv"),
-            )
-            WizardButton(
-                stringResource(R.string.wiz_device_ac), { onChoose(DeviceKind.AC) },
-                Modifier.fillMaxWidth().height(72.dp).testTag("choose_ac"), brush = SourceBrush,
-            )
-            if (onLanguage != null) LanguageLink(onLanguage)
-        }
-    }
-}
-
-@Composable
-private fun LanguageLink(onLanguage: () -> Unit) = Text(
+internal fun LanguageLink(onLanguage: () -> Unit) = Text(
     stringResource(R.string.menu_language),
     color = LinkColor, fontSize = 14.sp, textAlign = TextAlign.Center,
     modifier = Modifier

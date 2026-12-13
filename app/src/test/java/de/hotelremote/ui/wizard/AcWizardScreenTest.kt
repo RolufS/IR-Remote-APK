@@ -66,7 +66,7 @@ class AcWizardScreenTest {
         testState = AcState(power = true, mode = "cool", temp = 24.0, fan = "auto"), fahrenheit = false,
     )
 
-    @Test fun deviceChoiceOffersTvAndAc() {
+    @Test fun deviceChoiceOffersAllFourDevicesInTwoRows() {
         val chosen = mutableListOf<DeviceKind>()
         var language = 0
         rule.setContent {
@@ -74,10 +74,21 @@ class AcWizardScreenTest {
         }
         rule.onNodeWithText("Was möchtest du einrichten?").assertExists()
         rule.onNodeWithTag("choose_tv").assertTextEquals("Fernseher").performClick()
+        rule.onNodeWithTag("choose_box").assertTextEquals("Receiver").performClick()
         rule.onNodeWithTag("choose_ac").assertTextEquals("Klimaanlage").performClick()
+        rule.onNodeWithTag("choose_fan").assertTextEquals("Ventilator").performClick()
         rule.onNodeWithTag("wizard_language").performClick()
-        assertEquals(listOf(DeviceKind.TV, DeviceKind.AC), chosen)
+        assertEquals(listOf(DeviceKind.TV, DeviceKind.BOX, DeviceKind.AC, DeviceKind.FAN), chosen)
         assertEquals(1, language)
+        // 2 × 2: TV neben Receiver, darunter Klima neben Ventilator.
+        val tv = rule.onNodeWithTag("choose_tv").fetchSemanticsNode().boundsInRoot
+        val box = rule.onNodeWithTag("choose_box").fetchSemanticsNode().boundsInRoot
+        val ac = rule.onNodeWithTag("choose_ac").fetchSemanticsNode().boundsInRoot
+        val fan = rule.onNodeWithTag("choose_fan").fetchSemanticsNode().boundsInRoot
+        assertEquals(tv.top, box.top)
+        assertEquals(ac.top, fan.top)
+        assertEquals(tv.left, ac.left)
+        assertTrue(ac.top >= tv.bottom && box.left >= tv.right)
     }
 
     @Test fun brandPickShowsCommonBrandsFirstAndAll() {

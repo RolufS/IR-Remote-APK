@@ -111,6 +111,25 @@ private class FakeCatalog : CodeCatalog {
     override fun topBrand(codeSetId: Long): Long? = null
 }
 
+/** Receiver (Test mit Ein/Aus) bzw. Ventilator (nur Aus und Stufe 1: Test mit der Stufe), je eine Marke und ein Code-Satz. */
+private class FakeKeyCatalog(kind: DeviceKind) : CodeCatalog {
+    private val brand = if (kind == DeviceKind.FAN) "Dyson" else "Arris"
+    private val keys = if (kind == DeviceKind.FAN) {
+        mapOf(Keys.POWER_OFF to sig(40), Keys.FAN_SPEED_LOW to sig(41))
+    } else {
+        mapOf(Keys.POWER to sig(50), Keys.GUIDE to sig(51))
+    }
+    override fun brands() = listOf(Brand(7, brand, 1, 1))
+    override fun meta() = emptyMap<String, String>()
+    override fun codeSetsForBrand(brandId: Long) = listOf(70L)
+    override fun keys(codeSetId: Long) = keys
+    override fun inputVariants(codeSetId: Long, brandId: Long) = emptyList<Map<String, IrSignal>>()
+    override fun scanEntries() = listOf(ScanEntry(0, 70, 7, brand, sig(60)), ScanEntry(1, 70, 7, brand, sig(61)))
+    override fun brandName(brandId: Long) = brand
+    override fun powerSiblings(codeSetId: Long) = emptyList<Long>()
+    override fun topBrand(codeSetId: Long): Long? = null
+}
+
 /** Eine Klima-Marke mit zwei Geräten (beide [PLAIN_PATHS]). */
 private class FakeAcCatalog : AcCatalog {
     override fun brands() = listOf(AcBrand(1, "Daikin", 2, commonRank = 0))
@@ -134,6 +153,7 @@ class AppControllerTest {
         catalog: () -> CodeCatalog = { FakeCatalog() },
         acCatalog: () -> AcCatalog = { FakeAcCatalog() },
         stopAcAuto: (String) -> Boolean = { false },
+        keyCatalog: (DeviceKind) -> CodeCatalog = { FakeKeyCatalog(it) },
     ): AppController {
         val d = StandardTestDispatcher(testScheduler)
         return AppController(
@@ -149,6 +169,7 @@ class AppControllerTest {
             recorderClock = recorderClock,
             openAcCatalog = acCatalog,
             stopAcAuto = stopAcAuto,
+            openKeyCatalog = keyCatalog,
         ).also { runCurrent() }
     }
 
@@ -1070,5 +1091,139 @@ class AppControllerTest {
         c.showRoomPage("f", RoomPage.FAN)
         assertEquals(RoomPage.FAN, store.list.single().lastPage)
         assertEquals(RoomPage.FAN, c.state.value.current?.shownPage)
+    }
+
+    // ---- Assistent für Receiver und Ventilator ----
+
+    /** Marke wählen, testen, „Ja“: der Code-Satz hat keine Bestätigungstaste und ist gefunden. */
+    private fun AppController.findKeyDevice() {
+        pickBrand(7)
+        testSignal()
+        answer(true)
+        assertTrue(state.value.wizard is WizardState.Save)
+    }
+
+    @Test fun boxAndFanDatabasesAreLoadedOnlyWhenNeededAndOnlyOnce() = runTest {
+        val opened = mutableListOf<DeviceKind>()
+        val c = controller(FakeStorage(), keyCatalog = { opened += it; FakeKeyCatalog(it) })
+        assertEquals(emptyList<DeviceKind>(), opened)
+        c.chooseDevice(DeviceKind.BOX)
+        assertEquals(Screen.Wizard, c.state.value.screen)
+        assertTrue(c.state.value.wizardLoading)
+        assertFalse(c.state.value.wizardDbError)
+        runCurrent()
+        assertFalse(c.state.value.wizardLoading)
+        assertEquals(DeviceKind.BOX, c.state.value.wizardDevice)
+        assertEquals(listOf("Arris"), c.state.value.wizardBrands.map { it.name })
+        assertTrue(c.wizardBack())
+        assertEquals(Screen.DeviceChoice, c.state.value.screen)
+        c.chooseDevice(DeviceKind.BOX)
+        assertFalse("schon geladen", c.state.value.wizardLoading)
+        assertEquals(listOf(DeviceKind.BOX), opened)
+        // Zurück zum Fernseher: dessen Marken und Testtasten.
+        c.wizardBack()
+        c.chooseDevice(DeviceKind.TV)
+        assertEquals(listOf("Samsung"), c.state.value.wizardBrands.map { it.name })
+        c.pickBrand(1)
+        assertEquals(Keys.MUTE, (c.state.value.wizard as WizardState.TestCode).testKey)
+    }
+
+    @Test fun lateDatabaseDoesNotReplaceTheWizardChosenMeanwhile() = runTest {
+        val c = controller(FakeStorage())
+        c.chooseDevice(DeviceKind.FAN)
+        assertTrue("Zurück geht auch beim Laden", c.wizardBack())
+        c.chooseDevice(DeviceKind.TV)
+        c.pickBrand(1)
+        runCurrent()
+        assertEquals(DeviceKind.TV, c.state.value.wizardDevice)
+        assertTrue(c.state.value.wizard is WizardState.TestCode)
+    }
+
+    @Test fun keyDatabaseErrorShowsHintAndNextOpeningTriesAgain() = runTest {
+        var broken = true
+        val c = controller(FakeStorage(), keyCatalog = { if (broken) throw IOException("kein Platz") else FakeKeyCatalog(it) })
+        c.chooseDevice(DeviceKind.FAN)
+        runCurrent()
+        assertTrue(c.state.value.wizardDbError)
+        assertFalse("Fernseher nicht betroffen", c.state.value.dbError)
+        c.wizardBack()
+        broken = false
+        c.chooseDevice(DeviceKind.FAN)
+        runCurrent()
+        assertFalse(c.state.value.wizardDbError)
+        assertEquals(listOf("Dyson"), c.state.value.wizardBrands.map { it.name })
+    }
+
+    @Test fun newRoomWithReceiver() = runTest {
+        val store = FakeStorage()
+        val c = controller(store)
+        c.chooseDevice(DeviceKind.BOX)
+        runCurrent()
+        c.findKeyDevice()
+        assertEquals(listOf(sig(50)), sent)
+        c.saveWizard("Zimmer 7", "Arris")
+        val room = store.list.single()
+        assertEquals("Zimmer 7", room.name)
+        assertFalse(room.hasTv)
+        assertEquals(SavedKeyDevice("Arris", "Code 1", mapOf(Keys.POWER to sig(50), Keys.GUIDE to sig(51))), room.box)
+        assertEquals(Screen.Remote, c.state.value.screen)
+        assertEquals(RoomPage.BOX, c.state.value.current?.shownPage)
+    }
+
+    @Test fun fanIsAddedToRoomAndItsPageShown() = runTest {
+        val store = FakeStorage(listOf(remote("a", 1).copy(box = box)))
+        val c = controller(store)
+        c.addDevice("a", DeviceKind.FAN)
+        runCurrent()
+        assertEquals("a", c.state.value.wizardRoom)
+        c.findKeyDevice()
+        assertEquals("Testtaste ohne Ein/Aus: feste Stufe", listOf(sig(41)), sent)
+        c.saveWizard(null, " ")
+        val room = store.list.single()
+        assertEquals("Dyson", room.fan?.brand)
+        assertEquals(box, room.box)
+        assertTrue(room.hasTv)
+        assertEquals(RoomPage.FAN, room.lastPage)
+        assertEquals(RoomPage.FAN, c.state.value.current?.shownPage)
+        assertNull(c.state.value.wizardRoom)
+    }
+
+    @Test fun replacingReceiverHappensOnlyOnSave() = runTest {
+        val store = FakeStorage(listOf(remote("a", 1).copy(box = box, fan = fan)))
+        val c = controller(store)
+        c.addDevice("a", DeviceKind.BOX)
+        runCurrent()
+        c.findKeyDevice()
+        assertEquals(box, store.list.single().box)
+        repeat(3) { c.wizardBack() }
+        assertEquals("abgebrochen", Screen.Remote, c.state.value.screen)
+        assertEquals(box, store.list.single().box)
+        c.addDevice("a", DeviceKind.BOX)
+        c.findKeyDevice()
+        c.saveWizard(null, "Arris")
+        assertEquals("Arris", store.list.single().box?.brand)
+        assertEquals(fan, store.list.single().fan)
+    }
+
+    @Test fun removingReceiverAndFanKeepsRoomUntilLastDevice() = runTest {
+        val store = FakeStorage(listOf(remote("a", 1).copy(box = box, fan = fan), SavedRemote(id = "f", lastUsed = 0, fan = fan)))
+        val c = controller(store)
+        c.removeDevice("a", DeviceKind.BOX)
+        assertEquals(listOf(RoomPage.TV, RoomPage.FAN), store.list.first { it.id == "a" }.devices)
+        c.removeDevice("a", DeviceKind.FAN)
+        assertEquals(listOf(RoomPage.TV), c.state.value.current?.devices)
+        c.removeDevice("f", DeviceKind.FAN)
+        assertEquals(listOf("a"), store.list.map { it.id })
+    }
+
+    @Test fun fanScanStopsInBackgroundAndVerifies() = runTest {
+        val c = controller(FakeStorage())
+        c.chooseDevice(DeviceKind.FAN)
+        runCurrent()
+        c.startScan(0)
+        runCurrent()
+        assertEquals(listOf(sig(60)), sent)
+        c.onAppStopped()
+        assertEquals(Keys.POWER_OFF, (c.state.value.wizard as WizardState.ScanVerify).testKey)
     }
 }

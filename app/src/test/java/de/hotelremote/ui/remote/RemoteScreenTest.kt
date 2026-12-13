@@ -294,26 +294,21 @@ class RemoteScreenTest {
     }
 
     @Test
-    fun menuOffersAddAcForTvRoom() {
+    fun menuOffersDeviceManagementForEveryRoom() {
         val menus = mutableListOf<RemoteMenu>()
         show(remote("MUTE"), onMenu = { menus += it })
         rule.onNodeWithTag("header_menu").performClick()
-        rule.onNodeWithText("Fernseher hinzufügen").assertDoesNotExist()
-        rule.onNodeWithText("Klimaanlage ersetzen").assertDoesNotExist()
-        rule.onNodeWithText("Klimaanlage hinzufügen").performClick()
-        assertEquals(listOf(RemoteMenu.ADD_AC), menus)
+        rule.onNodeWithText("Geräte verwalten").performClick()
+        assertEquals(listOf(RemoteMenu.DEVICES), menus)
     }
 
     @Test
-    fun menuOffersReplaceAcAndAddTvForPureAcRoom() {
+    fun menuOffersDeviceManagementForPureAcRoom() {
         val menus = mutableListOf<RemoteMenu>()
         show(SavedRemote(id = "k", lastUsed = 0, ac = testAc()), onMenu = { menus += it })
         rule.onNodeWithTag("header_menu").performClick()
-        rule.onNodeWithText("Klimaanlage hinzufügen").assertDoesNotExist()
-        rule.onNodeWithText("Klimaanlage ersetzen").performClick()
-        rule.onNodeWithTag("header_menu").performClick()
-        rule.onNodeWithText("Fernseher hinzufügen").performClick()
-        assertEquals(listOf(RemoteMenu.ADD_AC, RemoteMenu.ADD_TV), menus)
+        rule.onNodeWithText("Geräte verwalten").performClick()
+        assertEquals(listOf(RemoteMenu.DEVICES), menus)
     }
 
     /** Über dem Sperrbildschirm: kein ☰, kein ⚡, kein Umschalten, ⋮ nur „Weitere Tasten“; Tasten senden. */

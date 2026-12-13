@@ -16,16 +16,19 @@ import de.hotelremote.data.CodeCatalog
 import de.hotelremote.data.RemoteStorage
 import de.hotelremote.data.RoomPage
 import de.hotelremote.data.SavedAc
+import de.hotelremote.data.SavedKeyDevice
 import de.hotelremote.data.SavedRemote
 import de.hotelremote.ir.IrSignal
 import de.hotelremote.wizard.AcWizardMachine
 import de.hotelremote.wizard.AcWizardState
 import de.hotelremote.wizard.ScanRunner
+import de.hotelremote.wizard.WizardKeys
 import de.hotelremote.wizard.WizardMachine
 import de.hotelremote.wizard.WizardState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,8 +43,10 @@ import java.util.UUID
 sealed interface Screen {
     data object Remote : Screen
     data object RemoteList : Screen
-    /** Start eines neuen Raums: „Fernseher“ oder „Klimaanlage“. */
+    /** Start eines neuen Raums: Fernseher, Receiver, Klimaanlage oder Ventilator. */
     data object DeviceChoice : Screen
+
+    /** Assistent für Geräte mit Tasten (Fernseher, Receiver, Ventilator); welches: [AppUiState.wizardDevice]. */
     data object Wizard : Screen
     data object AcWizard : Screen
     data object ExtraKeys : Screen
@@ -70,8 +75,13 @@ sealed interface Screen {
     ) : Screen
 }
 
-/** Gerät eines Raums. */
-enum class DeviceKind(val page: RoomPage) { TV(RoomPage.TV), AC(RoomPage.AC) }
+/** Gerät eines Raums, in der Reihenfolge der Wischseiten. */
+enum class DeviceKind(val page: RoomPage) {
+    TV(RoomPage.TV), BOX(RoomPage.BOX), AC(RoomPage.AC), FAN(RoomPage.FAN);
+
+    /** Gerät mit Tasten, eingerichtet über den Code-Assistenten (nicht die Klimaanlage). */
+    val hasKeys get() = this != AC
+}
 
 /** Ungespeicherter Stand im Editor. */
 data class AutomationDraft(val name: String, val steps: List<AutomationStep>)
@@ -105,6 +115,14 @@ data class AppUiState(
     val current: SavedRemote? = null,
     val remotes: List<SavedRemote> = emptyList(),
     val wizard: WizardState = WizardState.PickBrand,
+    /** Gerät, das [wizard] einrichtet (Fernseher, Receiver oder Ventilator). */
+    val wizardDevice: DeviceKind = DeviceKind.TV,
+    /** Marken der Code-Datenbank von [wizardDevice]. */
+    val wizardBrands: List<Brand> = emptyList(),
+    /** Code-Datenbank von [wizardDevice] nicht ladbar: der Assistent zeigt nur den Hinweis. */
+    val wizardDbError: Boolean = false,
+    /** Code-Datenbank von [wizardDevice] wird noch geladen (Receiver und Ventilator erst bei Bedarf). */
+    val wizardLoading: Boolean = false,
     val acWizard: AcWizardState = AcWizardState.PickBrand,
     /** Raum, zu dem der Assistent ein Gerät hinzufügt; null = neuer Raum. */
     val wizardRoom: String? = null,
@@ -148,6 +166,8 @@ class AppController(
     private val openAcCatalog: () -> AcCatalog = { error("Keine Klima-Datenbank") },
     /** Stoppt die Klima-Automatik, wenn sie für den Raum läuft; liefert, ob sie lief. */
     private val stopAcAuto: (roomId: String) -> Boolean = { false },
+    /** Code-Datenbank für Receiver bzw. Ventilator (eigene Assets), geöffnet beim ersten Bedarf in [io]. */
+    private val openKeyCatalog: (DeviceKind) -> CodeCatalog = { error("Keine Datenbank für $it") },
 ) {
     private val _state = MutableStateFlow(
         AppUiState(
@@ -163,6 +183,15 @@ class AppController(
     private var scanRunner: ScanRunner? = null
     private var acCatalog: AcCatalog? = null
     private var acMachine: AcWizardMachine? = null
+
+    /** Geladene Code-Datenbanken für Receiver und Ventilator mit ihren Marken. */
+    private val keyCatalogs = mutableMapOf<DeviceKind, Pair<CodeCatalog, List<Brand>>>()
+
+    /** Laufendes Laden je Gerät (null-Ergebnis = nicht ladbar; beim nächsten Öffnen neuer Versuch). */
+    private val keyLoads = mutableMapOf<DeviceKind, Deferred<Pair<CodeCatalog, List<Brand>>?>>()
+
+    /** Zählt die Starts des Code-Assistenten; ein später fertiges Laden gilt nur für den letzten Start. */
+    private var keyWizardStart = 0
 
     private val automationRunner = AutomationRunner(scope, send, ::automationFinished)
 
@@ -495,7 +524,7 @@ class AppController(
 
     // ---- Assistent ----
 
-    /** Neuer Raum: zuerst die Wahl „Fernseher“ / „Klimaanlage“ (frische Automaten). */
+    /** Neuer Raum: zuerst die Wahl des Geräts (frische Automaten). */
     fun openWizard() {
         prepareWizards(room = null)
         _state.update { s ->
@@ -506,37 +535,88 @@ class AppController(
     /** Auswahl auf dem Startschritt eines neuen Raums. */
     fun chooseDevice(kind: DeviceKind) {
         if (_state.value.screen != Screen.DeviceChoice) return
+        if (kind.hasKeys) startKeyWizard(kind)
         show(kind.wizardScreen)
     }
 
-    /** Fügt dem Raum [roomId] ein Gerät hinzu (eine vorhandene Klimaanlage wird erst beim Speichern ersetzt). */
+    /**
+     * Fügt dem Raum [roomId] ein Gerät hinzu bzw. ersetzt das vorhandene; ersetzt wird erst beim Speichern des
+     * neuen.
+     */
     fun addDevice(roomId: String, kind: DeviceKind) {
         if (_state.value.recording != null || _state.value.remotes.none { it.id == roomId }) return
         prepareWizards(room = roomId)
+        if (kind.hasKeys) startKeyWizard(kind)
         show(kind.wizardScreen)
     }
 
-    private val DeviceKind.wizardScreen get() = if (this == DeviceKind.TV) Screen.Wizard else Screen.AcWizard
+    private val DeviceKind.wizardScreen get() = if (this == DeviceKind.AC) Screen.AcWizard else Screen.Wizard
+
+    private val DeviceKind.wizardKeys
+        get() = when (this) {
+            DeviceKind.BOX -> WizardKeys.BOX
+            DeviceKind.FAN -> WizardKeys.FAN
+            else -> WizardKeys.TV
+        }
 
     /** Frische Automaten für TV und Klima; ohne Code-Datenbank nur der Hinweis. */
     private fun prepareWizards(room: String?) {
-        scanRunner?.stop()
-        scanRunner = null
-        machine = null
-        val c = catalog
-        if (c != null) {
-            val m = WizardMachine(c)
-            machine = m
-            scanRunner = ScanRunner(m, send, scope, onStateChanged = ::pushWizard)
-        }
+        keyWizardStart++
+        installKeyWizard(DeviceKind.TV, catalog, _state.value.brands)
         acMachine = acCatalog?.let(::AcWizardMachine)
         acTestSent = false
         _state.update {
             it.copy(
-                wizard = machine?.state ?: WizardState.PickBrand,
                 acWizard = AcWizardState.PickBrand,
                 wizardRoom = room,
                 acStepSent = false,
+            )
+        }
+    }
+
+    /**
+     * Frischer Code-Assistent für [kind]. Die Datenbanken für Receiver und Ventilator werden erst jetzt geladen
+     * (einmal pro Sitzung); bis dahin zeigt der Assistent [AppUiState.wizardLoading].
+     */
+    private fun startKeyWizard(kind: DeviceKind) {
+        val start = ++keyWizardStart
+        if (kind == DeviceKind.TV) {
+            installKeyWizard(kind, catalog, _state.value.brands)
+            return
+        }
+        keyCatalogs[kind]?.let { (c, brands) ->
+            installKeyWizard(kind, c, brands)
+            return
+        }
+        installKeyWizard(kind, null, emptyList(), loading = true)
+        val load = keyLoads.getOrPut(kind) {
+            scope.async(io) { loadOrNull { openKeyCatalog(kind).let { it to it.brands() } } }
+        }
+        scope.launch {
+            val loaded = load.await()
+            keyLoads.remove(kind)
+            if (loaded != null) keyCatalogs[kind] = loaded
+            if (start == keyWizardStart) installKeyWizard(kind, loaded?.first, loaded?.second.orEmpty())
+        }
+    }
+
+    /** Setzt den Code-Assistenten auf [kind] mit [c] (null: Hinweis bzw. noch beim Laden). */
+    private fun installKeyWizard(kind: DeviceKind, c: CodeCatalog?, brands: List<Brand>, loading: Boolean = false) {
+        scanRunner?.stop()
+        scanRunner = null
+        machine = null
+        if (c != null) {
+            val m = WizardMachine(c, kind.wizardKeys)
+            machine = m
+            scanRunner = ScanRunner(m, send, scope, onStateChanged = ::pushWizard)
+        }
+        _state.update {
+            it.copy(
+                wizard = machine?.state ?: WizardState.PickBrand,
+                wizardDevice = kind,
+                wizardBrands = brands,
+                wizardDbError = c == null && !loading,
+                wizardLoading = loading,
             )
         }
     }
@@ -604,15 +684,20 @@ class AppController(
     }
 
     /**
-     * Speichert den Fund als neuen Raum bzw. als Fernseher von [AppUiState.wizardRoom] (dann ohne [name]);
-     * scheitert das Schreiben, bleibt er für diese Sitzung nutzbar.
+     * Speichert den Fund als neuen Raum bzw. als Gerät ([AppUiState.wizardDevice]) von [AppUiState.wizardRoom]
+     * (dann ohne [name]); scheitert das Schreiben, bleibt er für diese Sitzung nutzbar.
      */
     fun saveWizard(name: String?, brandName: String) {
         val s = machine?.state as? WizardState.Save ?: return
         scanRunner?.stop()
         val brand = brandName.trim().ifBlank { s.brandName }
-        saveRoom(RoomPage.TV, name, { it.copy(brand = brand, codeLabel = s.codeLabel, keys = s.keys) }) { id ->
-            store.setTv(id, brand, s.codeLabel, s.keys)
+        val device = SavedKeyDevice(brand, s.codeLabel, s.keys)
+        when (_state.value.wizardDevice) {
+            DeviceKind.BOX -> saveRoom(RoomPage.BOX, name, { it.copy(box = device) }) { id -> store.setBox(id, device) }
+            DeviceKind.FAN -> saveRoom(RoomPage.FAN, name, { it.copy(fan = device) }) { id -> store.setFan(id, device) }
+            else -> saveRoom(RoomPage.TV, name, { it.copy(brand = brand, codeLabel = s.codeLabel, keys = s.keys) }) { id ->
+                store.setTv(id, brand, s.codeLabel, s.keys)
+            }
         }
     }
 
@@ -684,7 +769,7 @@ class AppController(
 
     // ---- Geräte eines Raums ----
 
-    /** Entfernt Fernseher bzw. Klimaanlage aus dem Raum; ist es das letzte Gerät, wird der Raum gelöscht. */
+    /** Entfernt das Gerät [kind] aus dem Raum; ist es das letzte Gerät, wird der Raum gelöscht. */
     fun removeDevice(roomId: String, kind: DeviceKind) {
         val room = _state.value.remotes.firstOrNull { it.id == roomId } ?: return
         val hasOther = room.devices.any { it != kind.page }
@@ -694,7 +779,12 @@ class AppController(
         }
         if (kind == DeviceKind.AC) stopAcAuto(roomId)
         val remotes = storing {
-            if (kind == DeviceKind.TV) store.setTv(roomId, "", "", emptyMap()) else store.setAc(roomId, null)
+            when (kind) {
+                DeviceKind.TV -> store.setTv(roomId, "", "", emptyMap())
+                DeviceKind.BOX -> store.setBox(roomId, null)
+                DeviceKind.AC -> store.setAc(roomId, null)
+                DeviceKind.FAN -> store.setFan(roomId, null)
+            }
             store.all()
         } ?: return
         _state.update { s -> s.copy(remotes = remotes, current = s.current?.let { c -> remotes.firstOrNull { it.id == c.id } }) }
