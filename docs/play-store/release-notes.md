@@ -16,6 +16,28 @@ Sprach-Tags eingeschlossen (so schlägt die Console es selbst vor):
 </en-US>
 ```
 
+## Version 1.9.0 (versionCode 14)
+
+### Deutsch (de-DE)
+
+```
+Neu in 1.9.0:
+• Receiver und Set-Top-Boxen: eigene Fernbedienung mit Ziffern, Steuerkreuz und Guide.
+• Ventilatoren: Stufe, Schwenken, Modus, Timer und Licht.
+• Ein Raum fasst jetzt Fernseher, Receiver, Klimaanlage und Ventilator zusammen – wechseln per Wischen.
+• Geräte eines Raums an einer Stelle hinzufügen, ersetzen und entfernen.
+```
+
+### English (en-US)
+
+```
+New in 1.9.0:
+• Set-top boxes: their own remote with digits, D-pad and guide key.
+• Fans: speed, swing, mode, timer and light.
+• A room now holds TV, set-top box, air conditioner and fan – switch with a swipe.
+• Add, replace and remove a room's devices in one place.
+```
+
 ## Version 1.8.0 (versionCode 13)
 
 ### Deutsch (de-DE)
