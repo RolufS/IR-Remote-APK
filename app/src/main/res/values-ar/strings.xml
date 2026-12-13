@@ -369,4 +369,12 @@
     <string name="replace_fan_confirm">لدى «%1$s» مروحة بالفعل. ستُستبدل عند حفظ المروحة الجديدة.</string>
     <string name="list_remove_box_confirm">هل تريد إزالة جهاز الاستقبال من «%1$s»؟</string>
     <string name="list_remove_fan_confirm">هل تريد إزالة المروحة من «%1$s»؟</string>
+    <string name="wiz_box_confirm_title">أعد تشغيل جهاز الاستقبال إذا لزم الأمر، ثم اضغط على %1$s.</string>
+    <string name="wiz_fan_confirm_title">أعد تشغيل المروحة إذا لزم الأمر، ثم اضغط على %1$s.</string>
+    <string name="wiz_box_turn_on">تشغيل جهاز الاستقبال</string>
+    <string name="wiz_fan_turn_on">تشغيل المروحة</string>
+    <string name="wiz_box_off_first">يجب أن يكون جهاز الاستقبال مطفأً لهذا الاختبار. أطفئه أولًا.</string>
+    <string name="wiz_fan_off_first">يجب أن تكون المروحة مطفأة لهذا الاختبار. أطفئها أولًا.</string>
+    <string name="wiz_loading">جارٍ التحميل…</string>
+    <string name="close">إغلاق</string>
 </resources>

@@ -203,6 +203,7 @@ fun App(vm: AppViewModel, onExit: () -> Unit) {
                 onLanguage = c::openLanguage,
                 addingTo = addingTo,
                 device = state.wizardDevice,
+                onTurnOn = c::turnOnDevice,
             )
             state.screen == Screen.RemoteList -> RemoteListScreen(
                 remotes = state.remotes,

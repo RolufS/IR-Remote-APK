@@ -369,4 +369,12 @@
     <string name="replace_fan_confirm">“%1$s” already has a fan. It will be replaced once you save the new one.</string>
     <string name="list_remove_box_confirm">Remove the receiver from “%1$s”?</string>
     <string name="list_remove_fan_confirm">Remove the fan from “%1$s”?</string>
+    <string name="wiz_box_confirm_title">Switch the receiver back on if needed, then tap %1$s.</string>
+    <string name="wiz_fan_confirm_title">Switch the fan back on if needed, then tap %1$s.</string>
+    <string name="wiz_box_turn_on">Switch on receiver</string>
+    <string name="wiz_fan_turn_on">Switch on fan</string>
+    <string name="wiz_box_off_first">The receiver must be off for this. Switch it off first.</string>
+    <string name="wiz_fan_off_first">The fan must be off for this. Switch it off first.</string>
+    <string name="wiz_loading">Loading…</string>
+    <string name="close">Close</string>
 </resources>

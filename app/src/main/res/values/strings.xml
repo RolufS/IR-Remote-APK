@@ -369,4 +369,12 @@
     <string name="replace_fan_confirm">„%1$s“ hat schon einen Ventilator. Er wird ersetzt, sobald du den neuen speicherst.</string>
     <string name="list_remove_box_confirm">Receiver aus „%1$s“ entfernen?</string>
     <string name="list_remove_fan_confirm">Ventilator aus „%1$s“ entfernen?</string>
+    <string name="wiz_box_confirm_title">Schalte den Receiver falls nötig wieder ein, dann tippe auf %1$s.</string>
+    <string name="wiz_fan_confirm_title">Schalte den Ventilator falls nötig wieder ein, dann tippe auf %1$s.</string>
+    <string name="wiz_box_turn_on">Receiver einschalten</string>
+    <string name="wiz_fan_turn_on">Ventilator einschalten</string>
+    <string name="wiz_box_off_first">Der Receiver muss dafür ausgeschaltet sein. Schalte ihn vorher aus.</string>
+    <string name="wiz_fan_off_first">Der Ventilator muss dafür ausgeschaltet sein. Schalte ihn vorher aus.</string>
+    <string name="wiz_loading">Wird geladen …</string>
+    <string name="close">Schließen</string>
 </resources>

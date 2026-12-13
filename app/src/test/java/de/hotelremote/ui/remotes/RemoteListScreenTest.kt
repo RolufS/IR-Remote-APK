@@ -114,6 +114,14 @@ class RemoteListScreenTest {
         assertEquals(DeviceKind.entries.map { "all" to it }, added)
     }
 
+    @Test fun devicesDialogCloses() {
+        show()
+        devices("both")
+        rule.onNodeWithText("Abbrechen").assertDoesNotExist()
+        rule.onNodeWithText("Schließen").performClick()
+        rule.onNodeWithText("Geräte in „Zimmer 2“").assertDoesNotExist()
+    }
+
     @Test fun replacingCanBeCancelled() {
         show()
         devices("both")

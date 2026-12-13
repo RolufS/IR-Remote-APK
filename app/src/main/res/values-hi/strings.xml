@@ -369,4 +369,12 @@
     <string name="replace_fan_confirm">“%1$s” में पहले से एक पंखा है। नया सेव करते ही उसे बदल दिया जाएगा।</string>
     <string name="list_remove_box_confirm">“%1$s” से रिसीवर हटाएँ?</string>
     <string name="list_remove_fan_confirm">“%1$s” से पंखा हटाएँ?</string>
+    <string name="wiz_box_confirm_title">ज़रूरत हो तो रिसीवर फिर से चालू करें, फिर %1$s दबाएँ।</string>
+    <string name="wiz_fan_confirm_title">ज़रूरत हो तो पंखा फिर से चालू करें, फिर %1$s दबाएँ।</string>
+    <string name="wiz_box_turn_on">रिसीवर चालू करें</string>
+    <string name="wiz_fan_turn_on">पंखा चालू करें</string>
+    <string name="wiz_box_off_first">इसके लिए रिसीवर बंद होना चाहिए। पहले उसे बंद करें।</string>
+    <string name="wiz_fan_off_first">इसके लिए पंखा बंद होना चाहिए। पहले उसे बंद करें।</string>
+    <string name="wiz_loading">लोड हो रहा है…</string>
+    <string name="close">बंद करें</string>
 </resources>

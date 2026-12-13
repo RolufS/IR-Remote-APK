@@ -296,7 +296,7 @@
     <string name="acwiz_off_question">Le climatiseur s’est-il éteint\u00A0?</string>
     <string name="acwiz_nomatch_title">Aucun climatiseur correspondant trouvé.</string>
     <string name="wiz_adding_to">Sera ajouté à «\u00A0%1$s\u00A0».</string>
-    <string name="replace_ac_confirm">«\u00A0%1$s\u00A0» a déjà un climatiseur. Il sera remplacé dès que tu enregistres le nouveau.</string>
+    <string name="replace_ac_confirm">«\u00A0%1$s\u00A0» a déjà un climatiseur. Il sera remplacé dès que vous enregistrerez le nouveau.</string>
     <string name="list_remove_tv_confirm">Retirer le téléviseur de «\u00A0%1$s\u00A0»\u00A0?</string>
     <string name="list_remove_ac_confirm">Retirer le climatiseur de «\u00A0%1$s\u00A0»\u00A0?</string>
     <string name="list_remove_last_confirm">«\u00A0%1$s\u00A0» n’aura plus aucun appareil et sera supprimé.</string>
@@ -364,9 +364,17 @@
     <string name="devices_title">Appareils dans «\u00A0%1$s\u00A0»</string>
     <string name="device_add">Ajouter</string>
     <string name="device_replace">Remplacer</string>
-    <string name="replace_tv_confirm">«\u00A0%1$s\u00A0» a déjà un téléviseur. Il sera remplacé dès que tu enregistres le nouveau.</string>
-    <string name="replace_box_confirm">«\u00A0%1$s\u00A0» a déjà un décodeur. Il sera remplacé dès que tu enregistres le nouveau.</string>
-    <string name="replace_fan_confirm">«\u00A0%1$s\u00A0» a déjà un ventilateur. Il sera remplacé dès que tu enregistres le nouveau.</string>
+    <string name="replace_tv_confirm">«\u00A0%1$s\u00A0» a déjà un téléviseur. Il sera remplacé dès que vous enregistrerez le nouveau.</string>
+    <string name="replace_box_confirm">«\u00A0%1$s\u00A0» a déjà un décodeur. Il sera remplacé dès que vous enregistrerez le nouveau.</string>
+    <string name="replace_fan_confirm">«\u00A0%1$s\u00A0» a déjà un ventilateur. Il sera remplacé dès que vous enregistrerez le nouveau.</string>
     <string name="list_remove_box_confirm">Retirer le décodeur de «\u00A0%1$s\u00A0»\u00A0?</string>
     <string name="list_remove_fan_confirm">Retirer le ventilateur de «\u00A0%1$s\u00A0»\u00A0?</string>
+    <string name="wiz_box_confirm_title">Rallumez le décodeur si nécessaire, puis appuyez sur %1$s.</string>
+    <string name="wiz_fan_confirm_title">Rallumez le ventilateur si nécessaire, puis appuyez sur %1$s.</string>
+    <string name="wiz_box_turn_on">Allumer le décodeur</string>
+    <string name="wiz_fan_turn_on">Allumer le ventilateur</string>
+    <string name="wiz_box_off_first">Le décodeur doit être éteint pour ce test. Éteignez-le d’abord.</string>
+    <string name="wiz_fan_off_first">Le ventilateur doit être éteint pour ce test. Éteignez-le d’abord.</string>
+    <string name="wiz_loading">Chargement…</string>
+    <string name="close">Fermer</string>
 </resources>

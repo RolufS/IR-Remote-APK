@@ -81,6 +81,14 @@ enum class DeviceKind(val page: RoomPage) {
 
     /** Gerät mit Tasten, eingerichtet über den Code-Assistenten (nicht die Klimaanlage). */
     val hasKeys get() = this != AC
+
+    /** Test- und Bestätigungstasten im Code-Assistenten. */
+    val wizardKeys: WizardKeys
+        get() = when (this) {
+            BOX -> WizardKeys.BOX
+            FAN -> WizardKeys.FAN
+            else -> WizardKeys.TV
+        }
 }
 
 /** Ungespeicherter Stand im Editor. */
@@ -552,13 +560,6 @@ class AppController(
 
     private val DeviceKind.wizardScreen get() = if (this == DeviceKind.AC) Screen.AcWizard else Screen.Wizard
 
-    private val DeviceKind.wizardKeys
-        get() = when (this) {
-            DeviceKind.BOX -> WizardKeys.BOX
-            DeviceKind.FAN -> WizardKeys.FAN
-            else -> WizardKeys.TV
-        }
-
     /** Frische Automaten für TV und Klima; ohne Code-Datenbank nur der Hinweis. */
     private fun prepareWizards(room: String?) {
         keyWizardStart++
@@ -639,6 +640,11 @@ class AppController(
 
     fun testSignal() {
         machine?.testSignal()?.let(send)
+    }
+
+    /** Bestätigungsschritt bei Receiver und Ventilator: schaltet das Gerät wieder ein; der Schritt bleibt. */
+    fun turnOnDevice() {
+        machine?.turnOnSignal()?.let(send)
     }
 
     fun startScan(from: Int = 0) = wizard {

@@ -31,7 +31,17 @@ class WizardKeys(
     val scanConfirm: List<String>,
     /** Eingangs-Schritt (HDMI direkt). */
     val inputs: Boolean,
+    /**
+     * Receiver und Ventilator: Tasten zum Einschalten im Bestätigungsschritt, weil der Test davor das Gerät
+     * ausgeschaltet haben kann und es dann auf nichts anderes reagiert; leer = nicht angeboten (Fernseher).
+     */
+    val turnOn: List<String> = emptyList(),
+    /** Auch einen Suchlauf-Treffer ohne Geschwister bestätigen; sonst genügen Suchlauf und Prüfung. */
+    val confirmLoneScanHit: Boolean = true,
 ) {
+    /** Die Testtaste schaltet nur ein: sichtbar wirkt sie nur, wenn das Gerät vorher aus ist (nur mit [turnOn]). */
+    fun needsDeviceOff(testKey: String): Boolean = testKey in turnOn && testKey != Keys.POWER
+
     companion object {
         val TV = WizardKeys(
             test = listOf(Keys.MUTE, Keys.VOL_DOWN, Keys.POWER, Keys.POWER_ON),
@@ -50,6 +60,8 @@ class WizardKeys(
             confirm = listOf(Keys.CH_UP, Keys.VOL_UP),
             scanConfirm = listOf(Keys.CH_UP, Keys.VOL_UP),
             inputs = false,
+            turnOn = listOf(Keys.POWER_ON, Keys.POWER),
+            confirmLoneScanHit = false,
         )
 
         /**
@@ -63,6 +75,8 @@ class WizardKeys(
             confirm = listOf(Keys.FAN_OSC, Keys.FAN_SPEED, Keys.FAN_MODE),
             scanConfirm = listOf(Keys.FAN_OSC, Keys.FAN_SPEED, Keys.FAN_MODE),
             inputs = false,
+            turnOn = listOf(Keys.POWER_ON, Keys.POWER) + Keys.FAN_ABSOLUTE_SPEEDS,
+            confirmLoneScanHit = false,
         )
     }
 }
@@ -161,6 +175,13 @@ class WizardMachine(private val data: WizardData, private val device: WizardKeys
         else -> null
     }
 
+    /** Bestätigungsschritt: Signal, das das Gerät mit dem geprüften Code-Satz einschaltet; null = nicht angeboten. */
+    fun turnOnSignal(): IrSignal? {
+        val s = state as? WizardState.Confirm ?: return null
+        val setKeys = data.keys(s.codeSetId)
+        return device.turnOn.firstNotNullOfOrNull { setKeys[it] }
+    }
+
     fun back(): Boolean {
         state = when (val s = state) {
             WizardState.PickBrand -> return false
@@ -224,12 +245,16 @@ class WizardMachine(private val data: WizardData, private val device: WizardKeys
         offer(brandId, codeSetId, fromScan = true)
     }
 
-    /** Bestätigungsschritt, falls der Code-Satz eine Bestätigungstaste hat; sonst gilt er als angenommen. */
+    /**
+     * Bestätigungsschritt, falls der Code-Satz eine Bestätigungstaste hat; sonst gilt er als angenommen, ebenso ein
+     * Suchlauf-Treffer ohne Geschwister bei Receiver und Ventilator ([WizardKeys.confirmLoneScanHit]).
+     */
     private fun offer(brandId: Long, codeSetId: Long, fromScan: Boolean) {
         val confirmKeys = if (fromScan) device.scanConfirm else device.confirm
         val setKeys = data.keys(codeSetId)
         val confirmKey = confirmKeys.firstOrNull { it in setKeys }
-        if (confirmKey != null) {
+        val verifiedByScan = fromScan && scanGroup.size == 1 && !device.confirmLoneScanHit
+        if (confirmKey != null && !verifiedByScan) {
             state = WizardState.Confirm(brandId, codeSetId, confirmKey, fromScan)
         } else {
             enterInputs(brandId, codeSetId)

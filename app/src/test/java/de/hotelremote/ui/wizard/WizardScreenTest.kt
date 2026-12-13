@@ -1,5 +1,8 @@
 package de.hotelremote.ui.wizard
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -34,6 +37,7 @@ class WizardScreenTest {
     private val resumed = mutableListOf<Int>()
     private var started = 0
     private var languageOpened = 0
+    private var turnedOn = 0
 
     private val saves = mutableListOf<Pair<String?, String>>()
 
@@ -56,6 +60,7 @@ class WizardScreenTest {
                     onLanguage = { languageOpened++ },
                     addingTo = addingTo,
                     device = device,
+                    onTurnOn = { turnedOn++ },
                 )
             }
         }
@@ -185,12 +190,16 @@ class WizardScreenTest {
     @Test fun boxPowerTestAsksForReceiver() {
         show(WizardState.TestCode(1, 0, 2, 10, Keys.POWER), device = DeviceKind.BOX)
         rule.onNodeWithText("Richte das Handy auf den Receiver und tippe auf Ein/Aus.").assertExists()
+        rule.onNodeWithTag("test_off_first").assertDoesNotExist()
         rule.onNodeWithText("Hat der Receiver reagiert?").assertExists()
     }
 
     @Test fun boxConfirmUsesChannelUp() {
         show(WizardState.Confirm(1, 10, Keys.CH_UP, fromScan = false), device = DeviceKind.BOX)
         rule.onNodeWithTag("big_test_button").assertTextContains("CH +")
+        rule.onNodeWithText("Schalte den Receiver falls nötig wieder ein, dann tippe auf CH +.").assertExists()
+        rule.onNodeWithTag("confirm_turn_on").assertTextContains("Receiver einschalten").performClick()
+        assertEquals(1, turnedOn)
         rule.onNodeWithText("Hat der Receiver reagiert?").assertExists()
     }
 
@@ -206,11 +215,15 @@ class WizardScreenTest {
         rule.onNodeWithTag("big_test_button").assertTextContains("1")
         rule.onNodeWithText("Ist der Ventilator angegangen?").assertExists()
         rule.onNodeWithText(tvOffLink).assertDoesNotExist()
+        rule.onNodeWithTag("test_off_first")
+            .assertTextContains("Der Ventilator muss dafür ausgeschaltet sein. Schalte ihn vorher aus.")
     }
 
     @Test fun fanConfirmShowsOscillateIcon() {
         show(WizardState.Confirm(1, 10, Keys.FAN_OSC, fromScan = true), device = DeviceKind.FAN)
         rule.onNodeWithTag("big_test_button").assertContentDescriptionEquals("Schwenken")
+        rule.onNodeWithText("Schalte den Ventilator falls nötig wieder ein, dann tippe auf Schwenken.").assertExists()
+        rule.onNodeWithTag("confirm_turn_on").assertTextContains("Ventilator einschalten")
         rule.onNodeWithText("Hat der Ventilator reagiert?").assertExists()
     }
 
@@ -224,5 +237,34 @@ class WizardScreenTest {
         show(WizardState.Save("Dyson", "Code 1", mapOf(Keys.POWER to sig()), hasInputs = false), device = DeviceKind.FAN)
         rule.onNodeWithTag("check_sound").assertDoesNotExist()
         rule.onNodeWithTag("check_hdmi").assertDoesNotExist()
+    }
+
+    @Test fun boxPowerOnTestSaysOffFirst() {
+        show(WizardState.TestCode(1, 0, 2, 10, Keys.POWER_ON), device = DeviceKind.BOX)
+        rule.onNodeWithTag("test_off_first")
+            .assertTextContains("Der Receiver muss dafür ausgeschaltet sein. Schalte ihn vorher aus.")
+    }
+
+    @Test fun tvConfirmAndPowerOnTestAreUnchanged() {
+        var state by mutableStateOf<WizardState>(WizardState.Confirm(1, 10, Keys.VOL_UP, fromScan = false))
+        rule.setContent {
+            HotelRemoteTheme {
+                WizardScreen(
+                    state = state, brands = brands, irAvailable = true, savedRemotes = emptyList(),
+                    onPickBrand = {}, onStartScan = {}, onTest = {}, onAnswer = {}, onTvOff = {},
+                    onStopScan = {}, onResumeScan = {}, onSave = { _, _ -> }, onBack = {},
+                )
+            }
+        }
+        rule.onNodeWithText("Zur Sicherheit: tippe auf VOL +.").assertExists()
+        rule.onNodeWithTag("confirm_turn_on").assertDoesNotExist()
+        state = WizardState.TestCode(1, 0, 2, 10, Keys.POWER_ON)
+        rule.waitForIdle()
+        rule.onNodeWithTag("test_off_first").assertDoesNotExist()
+    }
+
+    @Test fun loadingShowsProgressWithDescription() {
+        rule.setContent { HotelRemoteTheme { WizardLoading(onBack = {}) } }
+        rule.onNodeWithTag("wizard_loading").assertContentDescriptionEquals("Wird geladen …")
     }
 }

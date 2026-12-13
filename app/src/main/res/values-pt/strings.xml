@@ -369,4 +369,12 @@
     <string name="replace_fan_confirm">“%1$s” já tem um ventilador. Ele será substituído quando você salvar o novo.</string>
     <string name="list_remove_box_confirm">Remover o receptor de “%1$s”?</string>
     <string name="list_remove_fan_confirm">Remover o ventilador de “%1$s”?</string>
+    <string name="wiz_box_confirm_title">Se necessário, ligue o receptor de novo e toque em %1$s.</string>
+    <string name="wiz_fan_confirm_title">Se necessário, ligue o ventilador de novo e toque em %1$s.</string>
+    <string name="wiz_box_turn_on">Ligar o receptor</string>
+    <string name="wiz_fan_turn_on">Ligar o ventilador</string>
+    <string name="wiz_box_off_first">Para isso, o receptor precisa estar desligado. Desligue-o antes.</string>
+    <string name="wiz_fan_off_first">Para isso, o ventilador precisa estar desligado. Desligue-o antes.</string>
+    <string name="wiz_loading">Carregando…</string>
+    <string name="close">Fechar</string>
 </resources>

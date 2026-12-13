@@ -1226,4 +1226,22 @@ class AppControllerTest {
         c.onAppStopped()
         assertEquals(Keys.POWER_OFF, (c.state.value.wizard as WizardState.ScanVerify).testKey)
     }
+
+    @Test fun turnOnDeviceSendsWithoutLeavingTheConfirmStep() = runTest {
+        val confirmable = object : CodeCatalog by FakeKeyCatalog(DeviceKind.BOX) {
+            override fun keys(codeSetId: Long) = mapOf(Keys.POWER to sig(50), Keys.CH_UP to sig(52))
+        }
+        val c = controller(FakeStorage(), keyCatalog = { confirmable })
+        c.chooseDevice(DeviceKind.BOX)
+        runCurrent()
+        c.pickBrand(7)
+        c.turnOnDevice()
+        assertTrue("nur im Bestätigungsschritt", sent.isEmpty())
+        c.answer(true)
+        val confirm = c.state.value.wizard
+        assertTrue(confirm is WizardState.Confirm)
+        c.turnOnDevice()
+        assertEquals(listOf(sig(50)), sent)
+        assertEquals(confirm, c.state.value.wizard)
+    }
 }

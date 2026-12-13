@@ -369,4 +369,12 @@
     <string name="replace_fan_confirm">В «%1$s» уже есть вентилятор. Он будет заменён, когда вы сохраните новый.</string>
     <string name="list_remove_box_confirm">Удалить ресивер из «%1$s»?</string>
     <string name="list_remove_fan_confirm">Удалить вентилятор из «%1$s»?</string>
+    <string name="wiz_box_confirm_title">При необходимости снова включите ресивер, затем нажмите %1$s.</string>
+    <string name="wiz_fan_confirm_title">При необходимости снова включите вентилятор, затем нажмите %1$s.</string>
+    <string name="wiz_box_turn_on">Включить ресивер</string>
+    <string name="wiz_fan_turn_on">Включить вентилятор</string>
+    <string name="wiz_box_off_first">Для этого ресивер должен быть выключен. Сначала выключите его.</string>
+    <string name="wiz_fan_off_first">Для этого вентилятор должен быть выключен. Сначала выключите его.</string>
+    <string name="wiz_loading">Загрузка…</string>
+    <string name="close">Закрыть</string>
 </resources>

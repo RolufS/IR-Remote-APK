@@ -369,4 +369,12 @@
     <string name="replace_fan_confirm">“%1$s”已有一台风扇。保存新风扇后将替换它。</string>
     <string name="list_remove_box_confirm">要从“%1$s”移除机顶盒吗？</string>
     <string name="list_remove_fan_confirm">要从“%1$s”移除风扇吗？</string>
+    <string name="wiz_box_confirm_title">如有需要，请重新打开机顶盒，然后点按 %1$s。</string>
+    <string name="wiz_fan_confirm_title">如有需要，请重新打开风扇，然后点按 %1$s。</string>
+    <string name="wiz_box_turn_on">打开机顶盒</string>
+    <string name="wiz_fan_turn_on">打开风扇</string>
+    <string name="wiz_box_off_first">此步骤需要机顶盒处于关闭状态。请先将其关闭。</string>
+    <string name="wiz_fan_off_first">此步骤需要风扇处于关闭状态。请先将其关闭。</string>
+    <string name="wiz_loading">正在加载…</string>
+    <string name="close">关闭</string>
 </resources>

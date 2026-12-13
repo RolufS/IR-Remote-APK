@@ -65,7 +65,7 @@ fun RoomDevicesDialog(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.list_cancel)) } },
+            confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
         )
         return
     }

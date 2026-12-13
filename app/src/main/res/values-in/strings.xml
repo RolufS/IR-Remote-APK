@@ -369,4 +369,12 @@
     <string name="replace_fan_confirm">“%1$s” sudah punya kipas. Kipas itu akan diganti setelah kamu menyimpan yang baru.</string>
     <string name="list_remove_box_confirm">Hapus receiver dari “%1$s”?</string>
     <string name="list_remove_fan_confirm">Hapus kipas dari “%1$s”?</string>
+    <string name="wiz_box_confirm_title">Nyalakan lagi receiver jika perlu, lalu ketuk %1$s.</string>
+    <string name="wiz_fan_confirm_title">Nyalakan lagi kipas jika perlu, lalu ketuk %1$s.</string>
+    <string name="wiz_box_turn_on">Nyalakan receiver</string>
+    <string name="wiz_fan_turn_on">Nyalakan kipas</string>
+    <string name="wiz_box_off_first">Untuk ini receiver harus mati. Matikan dulu.</string>
+    <string name="wiz_fan_off_first">Untuk ini kipas harus mati. Matikan dulu.</string>
+    <string name="wiz_loading">Memuat…</string>
+    <string name="close">Tutup</string>
 </resources>

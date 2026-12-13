@@ -26,6 +26,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -43,6 +44,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -89,6 +91,8 @@ fun WizardScreen(
     addingTo: String? = null,
     /** Eingerichtetes Gerät: Fernseher, Receiver oder Ventilator (Texte, TV-aus-Modus, Prüfpunkte beim Speichern). */
     device: DeviceKind = DeviceKind.TV,
+    /** Receiver und Ventilator: im Bestätigungsschritt einschalten, ohne den Schritt zu wechseln. */
+    onTurnOn: () -> Unit = {},
 ) {
     val texts = wizardTexts(device)
     // Hinweis vor dem Suchlauf: lokaler Zwischenschritt, kein Zustand des Automaten.
@@ -124,10 +128,11 @@ fun WizardScreen(
                     is WizardState.TestCode -> TestCode(
                         state,
                         texts,
+                        offFirst = texts.offFirst?.takeIf { device.wizardKeys.needsDeviceOff(state.testKey) },
                         brandName = brands.firstOrNull { it.id == state.brandId }?.name.orEmpty(),
                         onTest = onTest, onAnswer = onAnswer, onTvOff = onTvOff.takeIf { device == DeviceKind.TV },
                     )
-                    is WizardState.Confirm -> Confirm(state, texts, onTest, onAnswer)
+                    is WizardState.Confirm -> Confirm(state, texts, onTest, onTurnOn, onAnswer)
                     is WizardState.Scanning -> Scanning(state, texts, onStopScan)
                     is WizardState.ScanVerify -> ScanVerify(state, texts, onTest, onAnswer)
                     is WizardState.TestInputs -> TestInputs(state, onTest, onAnswer)
@@ -167,16 +172,22 @@ fun WizardDbError(onBack: () -> Unit) {
     }
 }
 
-/** Code-Datenbank des Geräts wird noch geladen: nur der Hintergrund; Zurück geht. */
+/** Code-Datenbank des Geräts wird noch geladen: kleine Fortschrittsanzeige; Zurück geht. */
 @Composable
 fun WizardLoading(onBack: () -> Unit) {
     BackHandler(onBack = onBack)
+    val loading = stringResource(R.string.wiz_loading)
     Box(
         Modifier
             .fillMaxSize()
-            .testTag("wizard_loading")
             .background(Brush.verticalGradient(listOf(RemoteColors.BackgroundTop, RemoteColors.BackgroundBottom))),
-    )
+        contentAlignment = Alignment.Center,
+    ) {
+        CircularProgressIndicator(
+            Modifier.size(32.dp).testTag("wizard_loading").semantics { contentDescription = loading },
+            color = RemoteColors.KeyText,
+        )
+    }
 }
 
 // ---- Bausteine ----
@@ -308,6 +319,11 @@ internal class WizardTexts(
     @StringRes val scanTitle: Int,
     @StringRes val scanText: Int,
     @StringRes val verifyTitle: Int,
+    @StringRes val confirmTitle: Int = R.string.wiz_confirm_title,
+    /** Einschalten im Bestätigungsschritt; null = nicht angeboten. */
+    @StringRes val turnOn: Int? = null,
+    /** Hinweis „muss vorher aus sein“, wenn die Testtaste nur einschaltet. */
+    @StringRes val offFirst: Int? = null,
 )
 
 internal fun wizardTexts(device: DeviceKind) = when (device) {
@@ -322,6 +338,9 @@ internal fun wizardTexts(device: DeviceKind) = when (device) {
         scanTitle = R.string.wiz_box_scan_title,
         scanText = R.string.wiz_box_scan_text,
         verifyTitle = R.string.wiz_box_verify_title,
+        confirmTitle = R.string.wiz_box_confirm_title,
+        turnOn = R.string.wiz_box_turn_on,
+        offFirst = R.string.wiz_box_off_first,
     )
     DeviceKind.FAN -> WizardTexts(
         pickTitle = R.string.wiz_fan_pick_title,
@@ -334,6 +353,9 @@ internal fun wizardTexts(device: DeviceKind) = when (device) {
         scanTitle = R.string.wiz_fan_scan_title,
         scanText = R.string.wiz_fan_scan_text,
         verifyTitle = R.string.wiz_fan_verify_title,
+        confirmTitle = R.string.wiz_fan_confirm_title,
+        turnOn = R.string.wiz_fan_turn_on,
+        offFirst = R.string.wiz_fan_off_first,
     )
     else -> WizardTexts(
         pickTitle = R.string.wiz_pick_title,
@@ -424,6 +446,7 @@ private fun BrandRow(brand: Brand, onPick: (Long) -> Unit) {
 private fun TestCode(
     s: WizardState.TestCode,
     texts: WizardTexts,
+    @StringRes offFirst: Int?,
     brandName: String,
     onTest: () -> Unit,
     onAnswer: (Boolean) -> Unit,
@@ -436,6 +459,7 @@ private fun TestCode(
             progress = (s.index + 1).toFloat() / s.total,
         )
         Title(stringResource(texts.testTitle, keyDisplay(s.testKey)))
+        if (offFirst != null) Sub(stringResource(offFirst), Modifier.testTag("test_off_first"))
         KeyTestButton(s.testKey, onTest)
         Question(
             stringResource(
@@ -459,9 +483,16 @@ private fun TestCode(
 }
 
 @Composable
-private fun Confirm(s: WizardState.Confirm, texts: WizardTexts, onTest: () -> Unit, onAnswer: (Boolean) -> Unit) {
+private fun Confirm(
+    s: WizardState.Confirm,
+    texts: WizardTexts,
+    onTest: () -> Unit,
+    onTurnOn: () -> Unit,
+    onAnswer: (Boolean) -> Unit,
+) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Title(stringResource(R.string.wiz_confirm_title, keyDisplay(s.confirmKey)))
+        Title(stringResource(texts.confirmTitle, keyDisplay(s.confirmKey)))
+        texts.turnOn?.let { WizardButton(stringResource(it), onTurnOn, Modifier.fillMaxWidth().testTag("confirm_turn_on")) }
         KeyTestButton(s.confirmKey, onTest)
         Question(stringResource(texts.confirmQuestion))
         NoYes(onAnswer)

@@ -369,4 +369,12 @@
     <string name="replace_fan_confirm">“%1$s”-এ আগে থেকেই একটি ফ্যান আছে। নতুনটি সেভ করলেই সেটি বদলে যাবে।</string>
     <string name="list_remove_box_confirm">“%1$s” থেকে রিসিভার সরাবেন?</string>
     <string name="list_remove_fan_confirm">“%1$s” থেকে ফ্যান সরাবেন?</string>
+    <string name="wiz_box_confirm_title">প্রয়োজন হলে রিসিভারটি আবার চালু করুন, তারপর %1$s চাপুন।</string>
+    <string name="wiz_fan_confirm_title">প্রয়োজন হলে ফ্যানটি আবার চালু করুন, তারপর %1$s চাপুন।</string>
+    <string name="wiz_box_turn_on">রিসিভার চালু করুন</string>
+    <string name="wiz_fan_turn_on">ফ্যান চালু করুন</string>
+    <string name="wiz_box_off_first">এর জন্য রিসিভার বন্ধ থাকতে হবে। আগে সেটি বন্ধ করুন।</string>
+    <string name="wiz_fan_off_first">এর জন্য ফ্যান বন্ধ থাকতে হবে। আগে সেটি বন্ধ করুন।</string>
+    <string name="wiz_loading">লোড হচ্ছে…</string>
+    <string name="close">বন্ধ করুন</string>
 </resources>
