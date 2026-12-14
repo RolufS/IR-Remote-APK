@@ -27,8 +27,7 @@ internal class SearchResult(
 )
 
 /** Sucht den Code, der alle Tastendrücke zusammen am besten erklärt; jeder Druck darf dabei seine beste Lage wählen. */
-internal class CodeSearch(private val family: LearnFamily, private val presses: List<Press>) {
-    private val lists = presses.map { it.placements(family) }
+internal class CodeSearch(private val family: LearnFamily, private val lists: List<List<Placement>>) {
     private val scores = FloatArray(256)
     private val codes = IntArray(256)
     private val work = FloatArray(33)
@@ -71,6 +70,9 @@ internal class CodeSearch(private val family: LearnFamily, private val presses: 
         return result(best, free, CLOSE) { true }
     }
 
+    /** Nur der Wert des besten Codes, ohne Suche nach knappen Alternativen. */
+    fun bestScore(): Float = beam().maxOf { score(climb(bestNec(it)) { s -> bestNec(s) }) }
+
     private fun result(best: Int, free: Set<Int>, close: Float, allowed: (Int) -> Boolean): SearchResult {
         val freeStart = (free + best).maxBy { score(it) }
         val sum = sumFor(freeStart)
@@ -82,7 +84,7 @@ internal class CodeSearch(private val family: LearnFamily, private val presses: 
             freeBest, score(freeBest),
             totals.filter { it.key != freeBest }.maxOfOrNull { it.value } ?: 0f,
             weakestMark(best, close, allowed),
-            FloatArray(presses.size).also { values ->
+            FloatArray(lists.size).also { values ->
                 CodePaths.positions(best, path)
                 for (i in values.indices) values[i] = valueOf(bestPlacement(lists[i]))
             },

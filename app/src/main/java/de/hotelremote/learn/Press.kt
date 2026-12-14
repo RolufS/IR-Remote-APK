@@ -22,8 +22,11 @@ internal class Placement(val slots: FloatArray, val fixed: Float) {
 
 /** Ein abgeschlossener Tastendruck mit allen plausiblen zeitlichen Lagen je Protokollfamilie. */
 internal class Press private constructor(
-    private val firstMs: Double,
-    private val marks: List<Double>,
+    /** Marken als Bildbeginn und Abstand dazu nach der gemeldeten Zeilenzeit, beides in ms. */
+    private val markFrameMs: DoubleArray,
+    private val markOffsetMs: DoubleArray,
+    /** Erste Marke im ersten Bild mit Daten. */
+    private val firstMark: Int,
     private val evidence: PressEvidence,
     /** Regressionssummen für den Takt: Raster-Schritte mal Zeit und Schritte zum Quadrat. */
     val clockProduct: Double,
@@ -31,11 +34,13 @@ internal class Press private constructor(
 ) {
     val maximum: Float = evidence.maximum
 
-    /** Takt der Fernbedienung, nur aus diesem Druck. */
+    /** Takt der Fernbedienung geteilt durch den Fehler der Zeilenzeit, gemessen innerhalb der Bilder dieses Drucks. */
     val clock: Double get() = clockProduct / clockSquare
     private var scale = 0.0
+    private var marks: List<Double> = emptyList()
+    private val firstMs: Double get() = marks[firstMark]
     private val slotCache = HashMap<Long, FloatArray>()
-    private val scales = DoubleArray(LearnFamily.entries.size)
+    private val aligned = Array(LearnFamily.entries.size) { 0.0 to 0.0 }
     private val placements = Array<List<Placement>>(LearnFamily.entries.size) { emptyList() }
 
     /** Anteil der Belege, den das am besten passende Telegramm erklärt. */
@@ -49,23 +54,47 @@ internal class Press private constructor(
     fun placements(family: LearnFamily): List<Placement> = placements[family.ordinal]
 
     /**
-     * Rechnet die Lagen für eine Familie neu, deren Takt merklich vom geschätzten [newScale] der Fernbedienung abweicht.
-     * false: alles aktuell. Aufgeteilt, weil ein Schritt einige Millisekunden braucht.
+     * Rechnet die Lagen für eine Familie neu, wenn der geschätzte Takt [newScale] oder die Zeilenzeit [rowFactor] merklich
+     * anders sind als beim letzten Mal. false: alles aktuell. Aufgeteilt, weil ein Schritt einige Millisekunden braucht.
      */
-    fun alignNext(newScale: Double): Boolean {
-        val family = LearnFamily.entries.firstOrNull { abs(scales[it.ordinal] - newScale) >= SCALE_STEP } ?: return false
-        scale = newScale
-        scales[family.ordinal] = newScale
+    fun alignNext(newScale: Double, rowFactor: Double): Boolean {
+        val family = LearnFamily.entries.firstOrNull {
+            val (s, r) = aligned[it.ordinal]
+            abs(s - newScale) >= SCALE_STEP || abs(r - rowFactor) >= SCALE_STEP
+        } ?: return false
+        assume(newScale, rowFactor)
+        aligned[family.ordinal] = newScale to rowFactor
         placements[family.ordinal] = place(family)
-        slotCache.clear()
         return true
     }
 
-    private fun place(family: LearnFamily): List<Placement> {
+    /** Grobe Lagen unter einer anderen Annahme, ohne Wiederholungen; die Lagen aus [alignNext] bleiben unberührt. */
+    fun quickPlacements(family: LearnFamily, newScale: Double, rowFactor: Double): List<Placement> {
+        assume(newScale, rowFactor)
+        return best(starts().map { single(family, it) })
+    }
+
+    private fun assume(newScale: Double, rowFactor: Double) {
+        scale = newScale
+        evidence.rowFactor = rowFactor
+        marks = markFrameMs.indices.map { markFrameMs[it] + markOffsetMs[it] * rowFactor }
+        slotCache.clear()
+    }
+
+    private fun starts(): DoubleArray {
         val unit = BIT_MS * scale
         val phase = phase(marks.filter { it < firstMs + FIRST_MS }, unit)
         val first = phase + unit * ((firstMs - phase) / unit).roundToInt()
-        val starts = DoubleArray(MAX_SLOT + 1) { first - it * unit }
+        return DoubleArray(MAX_SLOT + 1) { first - it * unit }
+    }
+
+    private fun best(all: List<Placement>): List<Placement> {
+        val limit = all.maxOf { it.bound } - PLACEMENT_SLACK
+        return all.filter { it.bound >= limit }.sortedByDescending { it.bound }.take(MAX_PLACEMENTS)
+    }
+
+    private fun place(family: LearnFamily): List<Placement> {
+        val starts = starts()
         val single = starts.map { single(family, it) }
         // Wiederholungen nur für Lagen prüfen, die schon beim ersten Telegramm mithalten.
         val plausible = single.maxOf { it.bound } - REPEAT_SLACK
@@ -80,8 +109,7 @@ internal class Press private constructor(
                 fullRepeats(family, starts[i], single[i], all)
             }
         }
-        val limit = all.maxOf { it.bound } - PLACEMENT_SLACK
-        return all.filter { it.bound >= limit }.sortedByDescending { it.bound }.take(MAX_PLACEMENTS)
+        return best(all)
     }
 
     /** Belege je Rasterplatz ab [start]; viele Kombinationen aus Lage und Periode treffen denselben Beginn. */
@@ -183,11 +211,20 @@ internal class Press private constructor(
         /** null, wenn die Bilder nicht wie ein Telegramm im NEC-Raster aussehen. */
         fun of(frames: List<FrameLines>): Press? {
             val firstData = frames.first { it.hasData }
-            val marks = frames.flatMap { f -> f.marks.map { f.timeMs + (it.rise + it.fall) / 2 * f.rowMs - HALF_BIT_MS / 2 } }
-            if (marks.size < MIN_MARKS) return null
+            val count = frames.sumOf { it.marks.size }
+            if (count < MIN_MARKS) return null
             val evidence = PressEvidence.of(frames) ?: return null
-            val first = firstData.marks[0]
-            val firstMs = firstData.timeMs + (first.rise + first.fall) / 2 * firstData.rowMs - HALF_BIT_MS / 2
+            val frameMs = DoubleArray(count)
+            val offsetMs = DoubleArray(count)
+            var firstMark = 0
+            var i = 0
+            for (f in frames) {
+                if (f === firstData) firstMark = i
+                for (m in f.marks) {
+                    frameMs[i] = f.timeMs
+                    offsetMs[i++] = (m.rise + m.fall) / 2 * f.rowMs - HALF_BIT_MS / 2
+                }
+            }
             var product = 0.0
             var square = 0.0
             for (f in frames) if (f.hasData) {
@@ -203,7 +240,7 @@ internal class Press private constructor(
                     square += (steps[i] - meanStep) * (steps[i] - meanStep)
                 }
             }
-            return Press(firstMs, marks.filter { it < firstMs + SECOND_TO_MS }, evidence, product, square)
+            return Press(frameMs, offsetMs, firstMark, evidence, product, square)
         }
 
         /** Mittlere Lage der Marken im Raster [unit]. */

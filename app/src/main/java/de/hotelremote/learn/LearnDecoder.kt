@@ -1,5 +1,7 @@
 package de.hotelremote.learn
 
+import kotlin.math.abs
+
 sealed interface LearnResult {
     /** Noch nicht eindeutig: weiter drücken lassen. */
     data object Collecting : LearnResult
@@ -30,15 +32,22 @@ class LearnDecoder(known: KnownRemote? = null) {
     private val analyzer = FrameAnalyzer()
     private val collector = PressCollector()
     private val meter = SignalMeter()
-    private var search = KeySearch(known)
+    private val rowTime = RowTime()
+    private var search = KeySearch(known, rowTime)
+    private var lastNs = Long.MIN_VALUE
+    private var lastRowNs = 0.0
+    private var lastRows = 0
 
     var state = LearnState(0, 0, LearnResult.Collecting)
         private set
 
-    /** Beginnt eine neue Taste. Der Hintergrund bleibt, damit der erste Druck sofort zählt. */
+    /**
+     * Beginnt eine neue Taste. Hintergrund und geprüfte Zeilenzeit bleiben, damit der erste Druck sofort zählt. Wird die
+     * vorige Taste noch gehalten, zählt erst wieder, was nach dem Loslassen kommt.
+     */
     fun reset(known: KnownRemote? = null) {
         collector.reset()
-        search = KeySearch(known)
+        search = KeySearch(known, rowTime)
         state = LearnState(state.coverage, 0, LearnResult.Collecting)
     }
 
@@ -46,8 +55,21 @@ class LearnDecoder(known: KnownRemote? = null) {
      * @param timestampNs Zeit der ersten Zeile des Bildes
      * @param rowTimeNs Zeit zwischen zwei Zeilen (Skew / Zeilenzahl)
      * @param rows mittlere Helligkeit je Zeile; wird nicht behalten
+     *
+     * Bilder mit unbrauchbaren Angaben werden übergangen. Ändern sich Bildhöhe oder Zeilenzeit, beginnt der laufende Druck neu.
      */
     fun add(timestampNs: Long, rowTimeNs: Double, rows: FloatArray) {
+        if (!rowTimeNs.isFinite() || rowTimeNs !in MIN_ROW_NS..MAX_ROW_NS || rows.size !in MIN_ROWS..MAX_ROWS) return
+        if (timestampNs == lastNs || rows.any { !it.isFinite() }) return
+        val otherFormat = rows.size != lastRows || abs(rowTimeNs - lastRowNs) > lastRowNs * ROW_TIME_JITTER
+        if (otherFormat || timestampNs < lastNs) {
+            analyzer.reset()
+            collector.clear()
+            if (otherFormat && lastRows != 0) rowTime.settled = false
+            lastRows = rows.size
+            lastRowNs = rowTimeNs
+        }
+        lastNs = timestampNs
         val lines = analyzer.analyze(timestampNs, rowTimeNs, rows) ?: return
         val coverage = meter.add(lines)
         if (state.result !is LearnResult.Decoded) {
@@ -55,5 +77,13 @@ class LearnDecoder(known: KnownRemote? = null) {
             search.step()
         }
         state = LearnState(coverage, search.usable.size, search.result)
+    }
+
+    private companion object {
+        const val MIN_ROWS = 240
+        const val MAX_ROWS = 10_000
+        const val MIN_ROW_NS = 500.0
+        const val MAX_ROW_NS = 100_000.0
+        const val ROW_TIME_JITTER = 0.005
     }
 }

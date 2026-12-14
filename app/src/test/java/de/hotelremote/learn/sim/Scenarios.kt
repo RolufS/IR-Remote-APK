@@ -1,5 +1,6 @@
 package de.hotelremote.learn.sim
 
+import de.hotelremote.learn.KnownRemote
 import de.hotelremote.learn.LearnDecoder
 import de.hotelremote.learn.LearnFamily
 import de.hotelremote.learn.LearnResult
@@ -46,12 +47,13 @@ object Simulation {
         return LearnedCode.of(family, low or (high shl 8), random.nextInt(256))
     }
 
-    fun learn(seed: Long, scenario: Scenario, knownAddress: Boolean, maxPresses: Int): Outcome {
+    /** [rowFactor]: gemeldete Zeilenzeit geteilt durch die wahre, zusätzlich zum Fehler des Szenarios. */
+    fun learn(seed: Long, scenario: Scenario, knownAddress: Boolean, maxPresses: Int, rowFactor: Double = 1.0): Outcome {
         val random = SplittableRandom(seed * 31 + scenario.ordinal)
         val code = randomCode(random, LearnFamily.entries[(seed % 2).toInt()])
         val scale = 0.98 + 0.04 * random.nextDouble()
         val period = scenario.periodMs.start + (scenario.periodMs.endInclusive - scenario.periodMs.start) * random.nextDouble()
-        val error = 1 + scenario.rowTimeError * (2 * random.nextDouble() - 1)
+        val error = rowFactor * (1 + scenario.rowTimeError * (2 * random.nextDouble() - 1))
         val decoder = LearnDecoder(if (knownAddress) code.remote else null)
         val camera = CameraSimulator(seed * 131 + scenario.ordinal, scenario.camera) { t, rowNs, rows -> decoder.add(t, rowNs * error, rows) }
         camera.idle(600.0)
@@ -62,8 +64,62 @@ object Simulation {
             )
             camera.press(train, camera.between(scenario.pauseMs.start, scenario.pauseMs.endInclusive))
             val result = decoder.state.result
-            if (result is LearnResult.Decoded) return Outcome(n, result.code == code, "$scenario $seed: $code -> ${result.code}")
+            if (result is LearnResult.Decoded) return Outcome(n, result.code == code, "$scenario x$rowFactor $seed: $code -> ${result.code}")
         }
-        return Outcome(0, false, "$scenario $seed: $code -> ${decoder.state}")
+        return Outcome(0, false, "$scenario x$rowFactor $seed: $code -> ${decoder.state}")
     }
+
+    /** Spielt eine [Trap]; jeder Code, den der Decoder daraus liest, ist falsch. */
+    fun trap(seed: Long, trap: Trap, knownAddress: Boolean, maxPresses: Int): Outcome {
+        val random = SplittableRandom(seed * 37 + trap.ordinal)
+        val family = LearnFamily.entries[(seed % 2).toInt()]
+        val code = randomCode(random, family)
+        val remote = code.remote
+        var known = remote.address
+        var bits = code.bytes.flatMap { Telegrams.lsb(it, 8) }
+        var other = bits
+        when (trap) {
+            Trap.SWAPPED_BITS -> {
+                val pairs = (0 until 15).filter { (known shr it and 1) != (known shr it + 1 and 1) }
+                known = if (pairs.isEmpty()) known xor 1 else known xor (3 shl pairs[random.nextInt(pairs.size)])
+            }
+            Trap.OTHER_HIGH_BYTE -> known = known xor ((1 + random.nextInt(255)) shl 8)
+            Trap.OTHER_ADDRESS -> known = known xor (1 + random.nextInt(65535))
+            Trap.NEARLY_COMPLEMENT -> bits = flip(flip(bits, 24 + random.nextInt(8)), if (random.nextBoolean()) 24 + random.nextInt(8) else -1)
+                .let { if (it == bits) flip(it, 31) else it }
+            Trap.NEC42 -> bits = bits.take(16) + random(random, 26)
+            Trap.LG28 -> bits = bits.take(16) + random(random, 12)
+            Trap.SAMSUNG36 -> bits = bits.take(16) + random(random, 20)
+            Trap.NEC48 -> bits = bits.take(16) + random(random, 32)
+            Trap.MIXED_KEYS -> other = LearnedCode.of(family, code.address, code.command xor (1 + random.nextInt(255)))
+                .bytes.flatMap { Telegrams.lsb(it, 8) }
+        }
+        val scale = 0.98 + 0.04 * random.nextDouble()
+        val decoder = LearnDecoder(if (knownAddress) KnownRemote(family, known) else null)
+        val camera = CameraSimulator(seed * 137 + trap.ordinal, CameraConfig()) { t, rowNs, rows -> decoder.add(t, rowNs, rows) }
+        camera.idle(600.0)
+        val lead = if (family == LearnFamily.NEC) 16 else 8
+        for (n in 1..maxPresses) {
+            val sent = if (trap == Trap.MIXED_KEYS && n % 2 == 0) other else bits
+            camera.press(Telegrams.distance(564, lead, 8, sent, 108.0.coerceAtLeast(sent.size * 2.3 + 20), 1 + random.nextInt(2), scale))
+            val result = decoder.state.result
+            if (result is LearnResult.Decoded) {
+                val sentBytes = sent.take(32).chunked(8).map { it.foldIndexed(0) { i, sum, bit -> sum or (bit shl i) } }
+                // Bei vertauschten Tasten ist nur ein Code falsch, den keine von beiden sendet.
+                val right = trap == Trap.MIXED_KEYS && (result.code.bytes == sentBytes || result.code == code)
+                return Outcome(n, right, "$trap $seed: $code ($bits), bekannt $known -> ${result.code}")
+            }
+        }
+        return Outcome(0, true, "")
+    }
+
+    private fun random(random: SplittableRandom, n: Int) = List(n) { random.nextInt(2) }
+
+    private fun flip(bits: List<Int>, index: Int) = bits.mapIndexed { i, b -> if (i == index) 1 - b else b }
+}
+
+/** Lagen, in denen kein Code richtig wäre. Die ersten drei sind nur mit bekannter Adresse eine Falle. */
+enum class Trap(val needsAddress: Boolean = false) {
+    SWAPPED_BITS(true), OTHER_HIGH_BYTE(true), OTHER_ADDRESS(true),
+    NEARLY_COMPLEMENT, NEC42, LG28, SAMSUNG36, NEC48, MIXED_KEYS,
 }

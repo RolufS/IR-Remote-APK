@@ -24,7 +24,7 @@ import kotlin.math.abs
  *   der anderen Stelle; matte Randzeilen sehen sonst wie Pausen aus.
  * Kontrolle mit fertiger Regel und neuen Zufallszahlen: siehe LearnMonteCarloTest und LearnForeignTest.
  */
-internal class KeySearch(private val known: KnownRemote?) {
+internal class KeySearch(private val known: KnownRemote?, private val rowTime: RowTime = RowTime()) {
     private val presses = ArrayDeque<Press>()
     private var foreign = 0
 
@@ -43,18 +43,20 @@ internal class KeySearch(private val known: KnownRemote?) {
         private set
 
     private var pending = false
-    private var scale = 1.0
+    private var clock = 1.0
     private val found = ArrayList<SearchResult>()
+    private var check: RowTimeCheck? = null
+    private var candidate: LearnedCode? = null
 
     fun add(burst: Burst) {
-        val press = burst.telegram?.let { Press.of(it) }?.takeIf { abs(it.clock - 1) <= MAX_CLOCK_ERROR }
+        val press = burst.telegram?.let { Press.of(it) }?.takeIf { abs(it.clock - 1) <= MAX_FRAME_CLOCK_ERROR }
         if (press == null) {
             if (!burst.foreign) return
             foreign++
         } else {
             if (presses.size == MAX_PRESSES) presses.removeFirst()
             presses += press
-            scale = presses.sumOf { it.clockProduct } / presses.sumOf { it.clockSquare }
+            clock = presses.sumOf { it.clockProduct } / presses.sumOf { it.clockSquare }
         }
         found.clear()
         pending = true
@@ -62,13 +64,47 @@ internal class KeySearch(private val known: KnownRemote?) {
 
     /** Ein Stück der Auswertung; je Bild einmal aufrufen, damit kein einzelnes Bild lange dauert. */
     fun step() {
+        val running = check
+        if (running != null) {
+            if (running.step()) finish(running)
+            return
+        }
         if (!pending) return
-        if (presses.any { it.alignNext(scale) }) return
-        if (found.isEmpty()) usable = presses.filter { it.fit >= MIN_FIT }
+        if (presses.any { it.alignNext(clock * rowTime.factor, rowTime.factor) }) return
+        if (found.isEmpty()) {
+            val before = usable.size
+            usable = presses.filter { it.fit >= MIN_FIT && abs(it.clock * rowTime.factor - 1) <= RowTimeCheck.MAX_CLOCK_ERROR }
+            // Störungen vor dem ersten brauchbaren Druck sagen nichts mehr über die Fernbedienung.
+            if (before == 0 && usable.isNotEmpty()) foreign = 0
+        }
         if (usable.isNotEmpty() && searchNext()) return
         pending = false
         best = found.maxByOrNull { it.score }
-        val code = decide()
+        candidate = decide()
+        if (!rowTime.settled && (candidate != null || presses.size >= MIN_CHECK)) {
+            check = RowTimeCheck(presses, clock)
+        } else {
+            conclude(candidate)
+        }
+    }
+
+    private fun finish(done: RowTimeCheck) {
+        check = null
+        val better = done.best
+        if (done.lead(rowTime.factor) >= MIN_ROW_TIME_LEAD) {
+            if (candidate != null) rowTime.settled = true
+            conclude(candidate)
+        } else {
+            conclude(null)
+            if (abs(better - rowTime.factor) >= FACTOR_STEP && done.lead(better) >= MIN_OTHER_ROW_TIME_LEAD) {
+                rowTime.factor = better
+                found.clear()
+                pending = true
+            }
+        }
+    }
+
+    private fun conclude(code: LearnedCode?) {
         result = when {
             code != null -> LearnResult.Decoded(code)
             unsupported() -> LearnResult.Unsupported
@@ -86,7 +122,7 @@ internal class KeySearch(private val known: KnownRemote?) {
             otherFamily = bound(family)
             return false
         }
-        found += CodeSearch(family, usable).run { if (known == null) withoutAddress() else withAddress(known.address) }
+        found += CodeSearch(family, usable.map { it.placements(family) }).run { if (known == null) withoutAddress() else withAddress(known.address) }
         otherFamily = if (found.size > 1) found.minOf { it.score } else 0f
         return true
     }
@@ -96,21 +132,29 @@ internal class KeySearch(private val known: KnownRemote?) {
     private fun decide(): LearnedCode? {
         val best = best ?: return null
         val bounds = usable.map { it.bound }
-        // Mindestens zwei Drücke müssen den Code tragen, und höchstens jeder vierte darf nicht zu ihm passen.
+        // Mehrere Drücke müssen den Code tragen, und höchstens jeder vierte darf nicht zu ihm passen.
         val supporting = bounds.indices.count { best.perPress[it] >= bounds[it] * MIN_SUPPORT }
-        if (supporting < (if (known == null) MIN_PRESSES else MIN_PRESSES_KNOWN)) return null
+        if (supporting < MIN_PRESSES) return null
         if ((bounds.size - supporting) * 4 > bounds.size) return null
         if (best.score < bounds.sum() * MIN_AGREEMENT) return null
         if (best.weakestMark < MIN_MARK) return null
         val margin = best.score - best.runnerUp
-        if (known == null) {
-            if (margin < MIN_MARGIN || best.score - otherFamily < MIN_FAMILY_MARGIN) return null
-            // Die freie Suche kennt die Komplement-Regel nicht und muss trotzdem denselben Code liefern.
-            if (best.freeCode != best.code || best.freeScore - best.freeRunnerUp < MIN_FREE_MARGIN) return null
-        } else {
-            if (margin < MIN_MARGIN_KNOWN || best.freeScore - best.score > MAX_FREE_GAIN) return null
-        }
+        if (margin < (if (known == null) MIN_MARGIN else MIN_MARGIN_KNOWN)) return null
+        // Die freie Suche kennt weder Komplement-Regel noch Adresse und muss trotzdem denselben Code liefern. Sonst
+        // ergänzte die bekannte Adresse nie gesehene Marken, auch wenn die Fernbedienung eine andere ist.
+        if (best.freeCode != best.code || best.freeScore - best.freeRunnerUp < MIN_FREE_MARGIN) return null
+        if (known == null && !familyIsSure(best)) return null
         return LearnedCode.of(best.family, best.code and 0xFFFF, best.code ushr 16 and 0xFF)
+    }
+
+    /** Der Vorspann muss in zwei Drücken für die Familie sprechen; ein einzelner kann durch Lampenlicht täuschen. */
+    private fun familyIsSure(best: SearchResult): Boolean {
+        if (best.score - otherFamily < MIN_FAMILY_MARGIN) return false
+        val other = LearnFamily.entries.first { it != best.family }
+        val searched = found.firstOrNull { it.family == other }
+        return usable.indices.count { i ->
+            best.perPress[i] - (searched?.perPress?.get(i) ?: usable[i].bound(other)) >= MIN_FAMILY_MARGIN_PER_PRESS
+        } >= 2
     }
 
     /** Wiederholt Impulse ohne brauchbares Telegramm, oder viele Telegramme, die sich widersprechen. */
@@ -124,18 +168,22 @@ internal class KeySearch(private val known: KnownRemote?) {
 
     companion object {
         const val MAX_PRESSES = 24
-        private const val MAX_CLOCK_ERROR = 0.045
+        /** Takt und Fehler der Zeilenzeit zusammen. */
+        private const val MAX_FRAME_CLOCK_ERROR = 0.065
+        private const val MIN_CHECK = 4
+        private const val FACTOR_STEP = 0.003
+        private const val MIN_ROW_TIME_LEAD = 2f
+        private const val MIN_OTHER_ROW_TIME_LEAD = 10f
         private const val MIN_FIT = 0.85f
         private const val MIN_PRESSES = 3
-        private const val MIN_PRESSES_KNOWN = 2
         private const val MIN_SUPPORT = 0.85f
         private const val MIN_AGREEMENT = 0.985f
         private const val MIN_MARK = 0.6f
         private const val MIN_MARGIN = 3.5f
         private const val MIN_FAMILY_MARGIN = 14f
+        private const val MIN_FAMILY_MARGIN_PER_PRESS = 6f
         private const val MIN_FREE_MARGIN = 3f
         private const val MIN_MARGIN_KNOWN = 4f
-        private const val MAX_FREE_GAIN = 2.5f
         private const val MIN_FOREIGN = 5
         private const val MIN_CONTRADICTING = 10
         private const val CONTRADICTION = 0.93f
