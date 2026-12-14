@@ -27,8 +27,7 @@ internal class SearchResult(
 )
 
 /** Sucht den Code, der alle Tastendrücke zusammen am besten erklärt; jeder Druck darf dabei seine beste Lage wählen. */
-internal class CodeSearch(private val family: LearnFamily, private val presses: List<Press>) {
-    private val lists = presses.map { it.placements(family) }
+internal class CodeSearch(private val family: LearnFamily, private val lists: List<List<Placement>>) {
     private val scores = FloatArray(256)
     private val codes = IntArray(256)
     private val work = FloatArray(33)
@@ -71,6 +70,9 @@ internal class CodeSearch(private val family: LearnFamily, private val presses: 
         return result(best, free, CLOSE) { true }
     }
 
+    /** Nur der Wert des besten Codes, ohne Suche nach knappen Alternativen. */
+    fun bestScore(): Float = beam(QUICK_WIDTH).take(QUICK_SEEDS).maxOf { score(climb(bestNec(it)) { s -> bestNec(s) }) }
+
     private fun result(best: Int, free: Set<Int>, close: Float, allowed: (Int) -> Boolean): SearchResult {
         val freeStart = (free + best).maxBy { score(it) }
         val sum = sumFor(freeStart)
@@ -82,7 +84,7 @@ internal class CodeSearch(private val family: LearnFamily, private val presses: 
             freeBest, score(freeBest),
             totals.filter { it.key != freeBest }.maxOfOrNull { it.value } ?: 0f,
             weakestMark(best, close, allowed),
-            FloatArray(presses.size).also { values ->
+            FloatArray(lists.size).also { values ->
                 CodePaths.positions(best, path)
                 for (i in values.indices) values[i] = valueOf(bestPlacement(lists[i]))
             },
@@ -166,19 +168,19 @@ internal class CodeSearch(private val family: LearnFamily, private val presses: 
     private class State(val slots: FloatArray, val fixed: Float, val value: Float)
 
     /** Baut die Summe der Belege Druck für Druck auf und behält die besten gemeinsamen Lagen. */
-    private fun beam(): List<FloatArray> {
+    private fun beam(width: Int = BEAM_WIDTH): List<FloatArray> {
         val order = lists.sortedByDescending { it[0].bound }.take(BEAM_PRESSES)
         var states = listOf(State(FloatArray(Press.MAX_SLOT + 1), 0f, 0f))
         val sum = FloatArray(Press.MAX_SLOT + 1)
         for (list in order) {
-            val grown = PriorityQueue<State>(BEAM_WIDTH + 1) { a, b -> a.value.compareTo(b.value) }
+            val grown = PriorityQueue<State>(width + 1) { a, b -> a.value.compareTo(b.value) }
             for (s in states) for (p in list) {
                 // Mehr als die Obergrenze kann die neue Lage nicht beitragen; beide Listen sind absteigend geordnet.
-                if (grown.size == BEAM_WIDTH && s.value + p.bound <= grown.peek()!!.value) break
+                if (grown.size == width && s.value + p.bound <= grown.peek()!!.value) break
                 for (h in sum.indices) sum[h] = s.slots[h] + p.slots[h]
                 val fixed = s.fixed + p.fixed
                 val value = fixed + 2 * CodePaths.bestFree(sum, work)
-                if (grown.size == BEAM_WIDTH) {
+                if (grown.size == width) {
                     if (value <= grown.peek()!!.value) continue
                     grown.poll()
                 }
@@ -191,6 +193,8 @@ internal class CodeSearch(private val family: LearnFamily, private val presses: 
 
     private companion object {
         const val BEAM_WIDTH = 40
+        const val QUICK_WIDTH = 16
+        const val QUICK_SEEDS = 4
         const val BEAM_PRESSES = 6
         const val SEEDS = 16
         const val MAX_CLIMB = 6

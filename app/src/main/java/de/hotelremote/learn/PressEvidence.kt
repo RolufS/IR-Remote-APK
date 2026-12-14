@@ -13,13 +13,18 @@ import kotlin.math.min
  */
 internal class PressEvidence private constructor(
     private val startMs: DoubleArray,
-    private val rowMs: Double,
+    private val rowMs: DoubleArray,
     private val sums: Array<FloatArray>,
     /** Summe der Beträge: so viel kann ein passendes Telegramm höchstens erreichen. */
     val maximum: Float,
 ) {
+    /** Wahre geteilt durch gemeldete Zeilenzeit; streckt die Zeilen, nicht den Abstand der Bilder. */
+    var rowFactor = 1.0
+
     val beginMs: Double get() = startMs.first()
-    val endMs: Double get() = startMs.last() + (sums.last().size - 1) * rowMs
+    val endMs: Double get() = end(startMs.lastIndex)
+
+    private fun end(frame: Int): Double = startMs[frame] + (sums[frame].size - 1) * rowMs[frame] * rowFactor
 
     /** Summe der Belege im Zeitfenster. */
     fun between(from: Double, to: Double): Float {
@@ -27,20 +32,19 @@ internal class PressEvidence private constructor(
         var i = firstEndingAfter(from)
         while (i < startMs.size && startMs[i] < to) {
             val rows = sums[i].size - 1
-            result += at(sums[i], (to - startMs[i]) / rowMs, rows) - at(sums[i], (from - startMs[i]) / rowMs, rows)
+            val row = rowMs[i] * rowFactor
+            result += at(sums[i], (to - startMs[i]) / row, rows) - at(sums[i], (from - startMs[i]) / row, rows)
             i++
         }
         return result
     }
-
-    private val frameMs = (sums[0].size - 1) * rowMs
 
     private fun firstEndingAfter(time: Double): Int {
         var low = 0
         var high = startMs.size
         while (low < high) {
             val mid = (low + high) ushr 1
-            if (startMs[mid] + frameMs > time) high = mid else low = mid + 1
+            if (end(mid) > time) high = mid else low = mid + 1
         }
         return low
     }
@@ -139,7 +143,7 @@ internal class PressEvidence private constructor(
                 for (r in last until f.rows) out[r + 1] = out[r]
                 out
             }
-            return PressEvidence(DoubleArray(frames.size) { frames[it].timeMs }, frames[0].rowMs, sums, maximum)
+            return PressEvidence(DoubleArray(frames.size) { frames[it].timeMs }, DoubleArray(frames.size) { frames[it].rowMs }, sums, maximum)
         }
 
         private inline fun chunks(f: FrameLines, from: Float, to: Float, add: (Float, Float) -> Unit) {
