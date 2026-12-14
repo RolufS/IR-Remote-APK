@@ -47,8 +47,11 @@ object Simulation {
         return LearnedCode.of(family, low or (high shl 8), random.nextInt(256))
     }
 
-    /** [rowFactor]: gemeldete Zeilenzeit geteilt durch die wahre, zusätzlich zum Fehler des Szenarios. */
-    fun learn(seed: Long, scenario: Scenario, knownAddress: Boolean, maxPresses: Int, rowFactor: Double = 1.0): Outcome {
+    /**
+     * [rowFactor]: gemeldete Zeilenzeit geteilt durch die wahre, zusätzlich zum Fehler des Szenarios. [afterKey]: Derselbe
+     * Decoder hat schon eine andere Taste gelernt (wie in der App); gezählt werden die Drücke der zweiten.
+     */
+    fun learn(seed: Long, scenario: Scenario, knownAddress: Boolean, maxPresses: Int, rowFactor: Double = 1.0, afterKey: Boolean = false): Outcome {
         val random = SplittableRandom(seed * 31 + scenario.ordinal)
         val code = randomCode(random, LearnFamily.entries[(seed % 2).toInt()])
         val scale = 0.98 + 0.04 * random.nextDouble()
@@ -57,6 +60,16 @@ object Simulation {
         val decoder = LearnDecoder(if (knownAddress) code.remote else null)
         val camera = CameraSimulator(seed * 131 + scenario.ordinal, scenario.camera) { t, rowNs, rows -> decoder.add(t, rowNs * error, rows) }
         camera.idle(600.0)
+        if (afterKey) {
+            val first = LearnedCode.of(code.protocol.family, code.address, code.command xor 0x2B)
+            for (n in 1..40) {
+                if (decoder.state.result is LearnResult.Decoded) break
+                camera.press(PulseTrain.of(first.toSignal(), 2, scale, period))
+            }
+            val read = decoder.state.result as? LearnResult.Decoded ?: return Outcome(0, false, "erste Taste nicht erkannt")
+            if (read.code != first) return Outcome(1, false, "$scenario x$rowFactor $seed: erste Taste $first -> ${read.code}")
+            decoder.reset(read.code.remote)
+        }
         for (n in 1..maxPresses) {
             val signal = code.toSignal()
             val train = PulseTrain.of(

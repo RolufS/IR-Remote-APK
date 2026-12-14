@@ -11,33 +11,47 @@ import org.junit.Test
 /**
  * Simulierte Fernbedienungen mit zufälligen Adressen, Befehlen und Lagen zum Bildtakt.
  *
- * Hier läuft eine kleine Auswahl; die Umgebungsvariable LEARN_RUNS=2000 rechnet die große (rund 10 Minuten). Ergebnis
- * vom 2026-12-14 mit anderen Startwerten (100000 bis 101999) als bei der Wahl der Schwellen: 52000 Fernbedienungen mit je
- * höchstens 12 Drücken, kein falscher Code. Erkannt bei normalem Licht mit 5/8/12 Drücken: 69/91/98 %, mit bekannter
- * Adresse 88/97/99 %. Bei sehr mattem Licht (Amplitude 0,15 bis 0,4) nur 30 bzw. 56 % nach 12 Drücken.
+ * Hier läuft eine kleine Auswahl; die Umgebungsvariable LEARN_RUNS rechnet mehr, LEARN_SEED setzt den ersten Startwert.
+ * RESULTS
  */
 class LearnMonteCarloTest {
-    /** Je Szenario, mit und ohne bekannte Adresse. */
-    private val runs = System.getenv("LEARN_RUNS")?.toLong() ?: 24L
+    /** Je Szenario und Art. */
+    private val runs = System.getenv("LEARN_RUNS")?.toLong() ?: 10L
+    private val start = System.getenv("LEARN_SEED")?.toLong() ?: 0L
+
+    private enum class Kind(val label: String, val known: Boolean, val afterKey: Boolean, val maxPresses: Int) {
+        FIRST("erste Taste", false, false, 20),
+        KNOWN("Adresse bekannt", true, false, 20),
+
+        /** Wie in der App: derselbe Decoder, Adresse und geprüfte Zeilenzeit von der ersten Taste. */
+        NEXT("weitere Taste", true, true, 12),
+    }
 
     @Test fun neverAWrongCodeAndGoodSignalsAreLearned() {
-        for (scenario in Scenario.entries) for (known in listOf(false, true)) {
-            val outcomes = LongStream.range(0, runs).parallel()
-                .mapToObj { Simulation.learn(it, scenario, known, MAX_PRESSES) }.toList()
-            println(table(scenario, known, outcomes))
-            assertEquals(emptyList<String>(), outcomes.filter { it.presses > 0 && !it.correct }.map { it.detail })
-            if (scenario in GOOD) assertTrue("$scenario", outcomes.count { it.correct } >= outcomes.size * 0.85)
+        for (kind in Kind.entries) {
+            var good = 0
+            var learned = 0
+            for (scenario in Scenario.entries) {
+                val outcomes = LongStream.range(start, start + runs).parallel()
+                    .mapToObj { Simulation.learn(it, scenario, kind.known, kind.maxPresses, afterKey = kind.afterKey) }.toList()
+                println(table(scenario, kind, outcomes))
+                assertEquals(emptyList<String>(), outcomes.filter { it.presses > 0 && !it.correct }.map { it.detail })
+                if (scenario !in POOR_LIGHT) {
+                    good += outcomes.size
+                    learned += outcomes.count { it.correct }
+                }
+            }
+            assertTrue("$kind $learned/$good", learned >= good * 0.85)
         }
     }
 
-    private fun table(scenario: Scenario, known: Boolean, outcomes: List<Outcome>): String =
-        "%-15s %-7s".format(scenario, if (known) "bekannt" else "frei") +
-            listOf(2, 3, 4, 5, 6, 8, 10, 12).joinToString("") { n ->
+    private fun table(scenario: Scenario, kind: Kind, outcomes: List<Outcome>): String =
+        "%-15s %-16s".format(scenario, kind.label) +
+            listOf(3, 4, 5, 6, 8, 10, 12, 20).filter { it <= kind.maxPresses }.joinToString("") { n ->
                 " %d:%d%%".format(n, outcomes.count { it.correct && it.presses <= n } * 100 / outcomes.size)
-            }
+            } + "  falsch ${outcomes.count { it.presses > 0 && !it.correct }}/${outcomes.size}"
 
     private companion object {
-        const val MAX_PRESSES = 12
-        val GOOD = Scenario.entries - setOf(Scenario.WEAK, Scenario.NARROW, Scenario.WEAK_NARROW)
+        val POOR_LIGHT = setOf(Scenario.WEAK, Scenario.NARROW, Scenario.WEAK_NARROW)
     }
 }

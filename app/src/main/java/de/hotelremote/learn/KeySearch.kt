@@ -8,21 +8,24 @@ import kotlin.math.abs
  * Herleitung der Schwellen. Einheit ist eine ganz gesehene Marke ([PressEvidence]). Liegt eine Marke bei zwei Codes an
  * verschiedenen Stellen, trennt ein einziges vollständiges Sehen beider Stellen sie um 4 (je 2 am falschen und am
  * richtigen Platz); in den echten Aufnahmen sind es wegen Rauschen und Rampen 3,7 bis 3,9.
- * - Abstand zum zweitbesten Code: In Simulationen ohne Annahmeregel (12 Szenarien, je 300 Fernbedienungen mal 8 Drücke)
- *   lag ein falscher Code, der die übrigen Bedingungen erfüllte, höchstens 2,3 vorn. Bei den echten Aufnahmen stand der
- *   richtige Code bei Leiser ab dem 5. Druck 3,8 vorn, bei Eingang ab dem 9. Druck. 3,5 liegt dazwischen und verlangt, dass
- *   die entscheidende Stelle praktisch einmal ganz gesehen wurde. Mit bekannter Adresse fehlt die Probe durch die freie
- *   Suche, daher 4.
+ * - [MIN_MARGIN]: In Simulationen ohne Annahmeregel (12 Szenarien, je 300 Fernbedienungen mal 8 Drücke) lag ein falscher
+ *   Code, der die übrigen Bedingungen erfüllte, höchstens 2,3 vorn. Bei den echten Aufnahmen stand der richtige Code bei
+ *   Leiser ab dem 5. Druck 3,8 vorn. 3,5 liegt dazwischen und verlangt, dass die entscheidende Stelle praktisch einmal ganz
+ *   gesehen wurde.
  * - [MIN_AGREEMENT]: Summe der Drücke gegen das, was jeder für sich bestenfalls erklärt. Richtige Codes erreichen auch
- *   bei schlechtem Licht 0,985 bis 1; falsche mit großem Abstand (falsche Zeilenzeit, fremde Wiederholung) blieben meist
- *   darunter.
- * - [MIN_FREE_MARGIN]: Auch ohne Wissen um das Komplement muss derselbe Code klar vorn liegen. Damit sind alle 32 Bits
- *   gesehen, und zufällig passt ein Komplement nur in einem von 256 Fällen.
+ *   bei schlechtem Licht meist 0,985 bis 1.
+ * - [MIN_FREE_MARGIN]: Ohne Wissen um Komplement und Adresse muss derselbe Code klar vorn liegen. Damit sind alle 32 Bits
+ *   gesehen. Das gilt auch bei bekannter Adresse: Ohne diese Probe ergänzt die Annahme nie gesehene Marken, und eine
+ *   Fernbedienung mit ähnlicher Adresse ergab in der Simulation in bis zu 15 % der Fälle einen falschen Code.
  * - [MIN_FAMILY_MARGIN]: Die Vorspänne von NEC und Samsung unterscheiden sich um 4,5 ms oder 8 Marken, einmal ganz gesehen
- *   also um 16. Bei Lampenflimmern lag die falsche Familie in der Simulation bis zu 8,8 vorn.
+ *   also um 16. Bei Lampenflimmern lag die falsche Familie in der Simulation durch einen einzigen Druck vorn, deshalb
+ *   müssen zwei Drücke dafür sprechen.
  * - [MIN_MARK]: Was den Code von ähnlich guten unterscheidet, muss als Licht gesehen worden sein, nicht nur als Dunkel an
  *   der anderen Stelle; matte Randzeilen sehen sonst wie Pausen aus.
- * Kontrolle mit fertiger Regel und neuen Zufallszahlen: siehe LearnMonteCarloTest und LearnForeignTest.
+ * - [MIN_ROW_TIME_LEAD]: Vorsprung der angenommenen Zeilenzeit vor jeder deutlich anderen ([RowTimeCheck]). Bei 2 bis 4 %
+ *   falscher Zeilenzeit lagen 22 falsche Codes aus 1600 Simulationen bis auf einen (10,3) unter 8; die echten Aufnahmen
+ *   erreichen bei der Erkennung 11,4 und 12,8.
+ * Kontrolle der fertigen Regel: LearnMonteCarloTest, LearnTrapTest und LearnForeignTest.
  */
 internal class KeySearch(private val known: KnownRemote?, private val rowTime: RowTime = RowTime()) {
     private val presses = ArrayDeque<Press>()
@@ -100,7 +103,7 @@ internal class KeySearch(private val known: KnownRemote?, private val rowTime: R
             conclude(candidate)
         } else {
             conclude(null)
-            if (abs(better - rowTime.factor) >= FACTOR_STEP && done.lead(better) >= MIN_OTHER_ROW_TIME_LEAD) {
+            if (abs(better - rowTime.factor) >= FACTOR_STEP && done.lead(better) >= MIN_ROW_TIME_LEAD) {
                 rowTime.factor = better
                 found.clear()
                 pending = true
@@ -177,8 +180,7 @@ internal class KeySearch(private val known: KnownRemote?, private val rowTime: R
         private const val MIN_CHECK = 4
         private const val WELL_EXPLAINED = 0.94
         private const val FACTOR_STEP = 0.003
-        private const val MIN_ROW_TIME_LEAD = 2f
-        private const val MIN_OTHER_ROW_TIME_LEAD = 10f
+        private const val MIN_ROW_TIME_LEAD = 10f
         private const val MIN_FIT = 0.85f
         private const val MIN_PRESSES = 3
         private const val MIN_SUPPORT = 0.85f

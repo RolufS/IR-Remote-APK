@@ -31,7 +31,8 @@ class LearnRobustnessTest {
             val camera = CameraSimulator(3, CameraConfig(amplitude = 0.4..0.4)) { t, rowNs, rows -> decoder.add(t, rowNs, rows) }
             camera.idle(600.0)
             camera.press(square(hertz, 10_000.0))
-            assertEquals("$hertz Hz", LearnResult.Unsupported, decoder.state.result)
+            // 60 Hz steht bei 30 Bildern je Sekunde still und verschwindet mit dem Hintergrund.
+            if (hertz != 60.0) assertEquals("$hertz Hz", LearnResult.Unsupported, decoder.state.result)
             repeat(14) { if (decoder.code() == null) camera.press(PulseTrain.of(samsung.toSignal(), 2), 600.0) }
             assertEquals("$hertz Hz", samsung, decoder.code())
         }
