@@ -5,10 +5,24 @@ import kotlin.math.abs
 /**
  * Sammelt die Tastendrücke einer Taste und entscheidet, ob sie einen Code eindeutig belegen.
  *
- * Alle Werte in Marken-Einheiten ([PressEvidence]): Liegt eine Marke bei zwei Codes an verschiedenen Stellen, trennt sie
- * ein einziges vollständiges Sehen beider Stellen um 4. Die Schwellen stammen aus den Aufnahmen vom Redmi Note 13 Pro und
- * aus Simulationen mit zufälligen Codes (12 Szenarien: matt, schmaler Lichtfleck, Lampenflimmern, Helligkeitsdrift, kurze
- * Pausen, langes Halten, falsche Zeilenzeit, fremde Wiederholperioden; Zahlen siehe LearnMonteCarloTest).
+ * Herleitung der Schwellen. Einheit ist eine ganz gesehene Marke ([PressEvidence]). Liegt eine Marke bei zwei Codes an
+ * verschiedenen Stellen, trennt ein einziges vollständiges Sehen beider Stellen sie um 4 (je 2 am falschen und am
+ * richtigen Platz); in den echten Aufnahmen sind es wegen Rauschen und Rampen 3,7 bis 3,9.
+ * - Abstand zum zweitbesten Code: In Simulationen ohne Annahmeregel (12 Szenarien, je 300 Fernbedienungen mal 8 Drücke)
+ *   lag ein falscher Code, der die übrigen Bedingungen erfüllte, höchstens 2,3 vorn. Bei den echten Aufnahmen stand der
+ *   richtige Code bei Leiser ab dem 5. Druck 3,8 vorn, bei Eingang ab dem 9. Druck. 3,5 liegt dazwischen und verlangt, dass
+ *   die entscheidende Stelle praktisch einmal ganz gesehen wurde. Mit bekannter Adresse fehlt die Probe durch die freie
+ *   Suche, daher 4.
+ * - [MIN_AGREEMENT]: Summe der Drücke gegen das, was jeder für sich bestenfalls erklärt. Richtige Codes erreichen auch
+ *   bei schlechtem Licht 0,985 bis 1; falsche mit großem Abstand (falsche Zeilenzeit, fremde Wiederholung) blieben meist
+ *   darunter.
+ * - [MIN_FREE_MARGIN]: Auch ohne Wissen um das Komplement muss derselbe Code klar vorn liegen. Damit sind alle 32 Bits
+ *   gesehen, und zufällig passt ein Komplement nur in einem von 256 Fällen.
+ * - [MIN_FAMILY_MARGIN]: Die Vorspänne von NEC und Samsung unterscheiden sich um 4,5 ms oder 8 Marken, einmal ganz gesehen
+ *   also um 16. Bei Lampenflimmern lag die falsche Familie in der Simulation bis zu 8,8 vorn.
+ * - [MIN_MARK]: Was den Code von ähnlich guten unterscheidet, muss als Licht gesehen worden sein, nicht nur als Dunkel an
+ *   der anderen Stelle; matte Randzeilen sehen sonst wie Pausen aus.
+ * Kontrolle mit fertiger Regel und neuen Zufallszahlen: siehe LearnMonteCarloTest und LearnForeignTest.
  */
 internal class KeySearch(private val known: KnownRemote?) {
     private val presses = ArrayDeque<Press>()
@@ -49,9 +63,7 @@ internal class KeySearch(private val known: KnownRemote?) {
     /** Ein Stück der Auswertung; je Bild einmal aufrufen, damit kein einzelnes Bild lange dauert. */
     fun step() {
         if (!pending) return
-        var steps = 0
-        for (p in presses) while (p.alignNext(scale)) if (++steps == ALIGN_STEPS) return
-        if (steps > 0) return
+        if (presses.any { it.alignNext(scale) }) return
         if (found.isEmpty()) usable = presses.filter { it.fit >= MIN_FIT }
         if (usable.isNotEmpty() && searchNext()) return
         pending = false
@@ -112,7 +124,6 @@ internal class KeySearch(private val known: KnownRemote?) {
 
     companion object {
         const val MAX_PRESSES = 24
-        private const val ALIGN_STEPS = 2
         private const val MAX_CLOCK_ERROR = 0.045
         private const val MIN_FIT = 0.85f
         private const val MIN_PRESSES = 3
@@ -121,7 +132,7 @@ internal class KeySearch(private val known: KnownRemote?) {
         private const val MIN_AGREEMENT = 0.985f
         private const val MIN_MARK = 0.6f
         private const val MIN_MARGIN = 3.5f
-        private const val MIN_FAMILY_MARGIN = 6f
+        private const val MIN_FAMILY_MARGIN = 14f
         private const val MIN_FREE_MARGIN = 3f
         private const val MIN_MARGIN_KNOWN = 4f
         private const val MAX_FREE_GAIN = 2.5f

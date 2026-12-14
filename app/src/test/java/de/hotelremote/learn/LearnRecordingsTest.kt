@@ -12,7 +12,7 @@ class LearnRecordingsTest {
 
     @Test fun volumeDown() {
         assertEquals(5, pressesNeeded(2, null, 0x15))
-        assertEquals(4, pressesNeeded(2, remote, 0x15))
+        assertEquals(3, pressesNeeded(2, remote, 0x15))
     }
 
     @Test fun input() {

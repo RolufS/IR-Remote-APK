@@ -86,22 +86,18 @@ internal object CodePaths {
 
     /**
      * Beste Codes, deren letztes Byte das Komplement des Befehls ist: je Befehl der beste Wert in [scores] und der ganze
-     * Code in [codes] (beide 256 lang). Ist [address] >= 0, steht die Adresse fest.
+     * Code in [codes] (beide 256 lang). [forcedBit] wie bei [freeCode], aber nur in der Adresse.
      */
-    fun necCodes(
-        slots: FloatArray, scores: FloatArray, codes: IntArray,
-        address: Int = -1, forcedBit: Int = -1, forcedValue: Int = 0,
-    ) {
+    fun necCodes(slots: FloatArray, scores: FloatArray, codes: IntArray, forcedBit: Int = -1, forcedValue: Int = 0) {
         scores.fill(NONE)
-        val table = if (address < 0) prefix(slots, 16, forcedBit, forcedValue) else null
+        val table = prefix(slots, 16, forcedBit, forcedValue)
         for (ones in 0..16) {
-            val start = if (table != null) table.best[ones] else if (Integer.bitCount(address) == ones) 0f else continue
+            val start = table.best[ones]
             if (start <= NONE / 2) continue
-            val front = if (table != null) table.trace(16, ones) else address
-            val base = if (table != null) start else prefixValue(slots, address)
+            val address = table.trace(16, ones)
             for (command in 0..255) {
                 var h = 16 + ones
-                var sum = base
+                var sum = start
                 val both = command or ((command xor 0xFF) shl 8)
                 for (k in 0 until 16) {
                     h += 1 + (both ushr k and 1)
@@ -109,20 +105,10 @@ internal object CodePaths {
                 }
                 if (sum > scores[command]) {
                     scores[command] = sum
-                    codes[command] = front or (both shl 16)
+                    codes[command] = address or (both shl 16)
                 }
             }
         }
-    }
-
-    private fun prefixValue(slots: FloatArray, address: Int): Float {
-        var h = 0
-        var sum = slots[0]
-        for (k in 0 until 16) {
-            h += 1 + (address ushr k and 1)
-            sum += slots[h]
-        }
-        return sum
     }
 
     fun isNec(code: Int): Boolean = (code ushr 16 and 0xFF) xor (code ushr 24) == 0xFF

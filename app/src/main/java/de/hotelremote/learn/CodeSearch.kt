@@ -33,15 +33,17 @@ internal class CodeSearch(private val family: LearnFamily, private val presses: 
     private val codes = IntArray(256)
     private val work = FloatArray(33)
     private val path = IntArray(33)
-    private val known = HashMap<Int, Float>()
+
+    /** Genaue Gesamtwerte aller bisher geprüften Codes. */
+    private val totals = HashMap<Int, Float>()
 
     fun withAddress(address: Int): SearchResult {
         for (command in 0..255) score(address or (command shl 16) or ((command xor 0xFF) shl 24))
         val seeds = beam()
         val free = HashSet<Int>()
         for (s in seeds) free += climb(CodePaths.freeCode(s)) { CodePaths.freeCode(it) }
-        val best = known.entries.filter { address == (it.key and 0xFFFF) && CodePaths.isNec(it.key) }.maxBy { it.value }.key
-        return result(best, free) { it and 0xFFFF == address }
+        val best = totals.entries.filter { address == (it.key and 0xFFFF) && CodePaths.isNec(it.key) }.maxBy { it.value }.key
+        return result(best, free, CLOSE_KNOWN) { it and 0xFFFF == address }
     }
 
     fun withoutAddress(): SearchResult {
@@ -64,22 +66,22 @@ internal class CodeSearch(private val family: LearnFamily, private val presses: 
             }
             // Verschobene Marken in der Adresse: Bei anderer Lage der Drücke können sie besser sein, als obige Suche sieht.
             for (a in 0 until 16) for (b in a until 16) score(best xor (1 shl a) xor (if (a == b) 0 else 1 shl b))
-            best = known.entries.filter { CodePaths.isNec(it.key) }.maxBy { it.value }.key
+            best = totals.entries.filter { CodePaths.isNec(it.key) }.maxBy { it.value }.key
         }
-        return result(best, free) { true }
+        return result(best, free, CLOSE) { true }
     }
 
-    private fun result(best: Int, free: Set<Int>, allowed: (Int) -> Boolean): SearchResult {
+    private fun result(best: Int, free: Set<Int>, close: Float, allowed: (Int) -> Boolean): SearchResult {
         val freeStart = (free + best).maxBy { score(it) }
         val sum = sumFor(freeStart)
         for (bit in 0 until 32) score(CodePaths.freeCode(sum, bit, 1 - (freeStart ushr bit and 1)))
-        val freeBest = known.maxBy { it.value }.key
+        val freeBest = totals.maxBy { it.value }.key
         return SearchResult(
             family, best, score(best),
-            known.filter { it.key != best && CodePaths.isNec(it.key) && allowed(it.key) }.maxOfOrNull { it.value } ?: 0f,
+            totals.filter { it.key != best && CodePaths.isNec(it.key) && allowed(it.key) }.maxOfOrNull { it.value } ?: 0f,
             freeBest, score(freeBest),
-            known.filter { it.key != freeBest }.maxOfOrNull { it.value } ?: 0f,
-            weakestMark(best, allowed),
+            totals.filter { it.key != freeBest }.maxOfOrNull { it.value } ?: 0f,
+            weakestMark(best, close, allowed),
             FloatArray(presses.size).also { values ->
                 CodePaths.positions(best, path)
                 for (i in values.indices) values[i] = valueOf(bestPlacement(lists[i]))
@@ -87,12 +89,12 @@ internal class CodeSearch(private val family: LearnFamily, private val presses: 
         )
     }
 
-    private fun weakestMark(best: Int, allowed: (Int) -> Boolean): Float {
+    private fun weakestMark(best: Int, close: Float, allowed: (Int) -> Boolean): Float {
         val sum = sumFor(best)
         val marks = CodePaths.marks(best)
-        val limit = score(best) - CLOSE
+        val limit = score(best) - close
         var weakest = Float.MAX_VALUE
-        for ((code, value) in known) {
+        for ((code, value) in totals) {
             if (code == best || value < limit || !allowed(code)) continue
             val own = marks and CodePaths.marks(code).inv()
             for (h in 0 until Long.SIZE_BITS) if (own ushr h and 1L == 1L) weakest = minOf(weakest, sum[h])
@@ -101,7 +103,7 @@ internal class CodeSearch(private val family: LearnFamily, private val presses: 
     }
 
     /** Genauer Gesamtwert eines Codes. */
-    private fun score(code: Int): Float = known.getOrPut(code) {
+    private fun score(code: Int): Float = totals.getOrPut(code) {
         CodePaths.positions(code, path)
         var sum = 0f
         for (list in lists) sum += valueOf(bestPlacement(list))
@@ -194,7 +196,10 @@ internal class CodeSearch(private val family: LearnFamily, private val presses: 
         const val MAX_CLIMB = 6
         const val MAX_COMMANDS = 24
 
-        /** Zwei an verschiedenen Stellen einmal gesehene Marken: Nur näher liegende Codes brauchen die Einzelprüfung. */
+        /** Nur Codes mit kleinerem Abstand brauchen die Einzelprüfung; 4 = eine verschobene Marke einmal gesehen. */
         const val CLOSE = 8f
+
+        /** Mit bekannter Adresse sind alle 256 Befehle vollständig verglichen, da genügt weniger. */
+        const val CLOSE_KNOWN = 5f
     }
 }

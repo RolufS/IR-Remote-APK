@@ -53,7 +53,8 @@ class LearnForeignTest {
     @Test fun lg28() = check("LG28", false) { r, n, s -> Telegrams.distance(564, 16, 8, bits(r, 28), 108.0, n, s) }
     @Test fun samsung36() = check("Samsung36", false) { r, n, s -> Telegrams.distance(564, 8, 8, bits(r, 36), 118.0, n, s) }
     @Test fun necWithoutComplement() = check("NEC ohne Kompl.", false) { r, n, s ->
-        Telegrams.distance(564, 16, 8, bits(r, 24) + List(8) { 1 }, 108.0, n, s)
+        // Befehl 1 bis 255 und danach FF; nur zu Befehl 0 wäre das ein gültiges Komplement.
+        Telegrams.distance(564, 16, 8, bits(r, 16) + Telegrams.lsb(1 + r.nextInt(255), 8) + List(8) { 1 }, 108.0, n, s)
     }
 
     @Test fun noiseAndLampsAndMovement() {

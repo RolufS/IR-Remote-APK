@@ -7,6 +7,7 @@ import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 import kotlin.math.sin
 
 /**
@@ -29,9 +30,11 @@ internal class Press private constructor(
     val clockSquare: Double,
 ) {
     val maximum: Float = evidence.maximum
+
     /** Takt der Fernbedienung, nur aus diesem Druck. */
     val clock: Double get() = clockProduct / clockSquare
     private var scale = 0.0
+    private val slotCache = HashMap<Long, FloatArray>()
     private val scales = DoubleArray(LearnFamily.entries.size)
     private val placements = Array<List<Placement>>(LearnFamily.entries.size) { emptyList() }
 
@@ -54,6 +57,7 @@ internal class Press private constructor(
         scale = newScale
         scales[family.ordinal] = newScale
         placements[family.ordinal] = place(family)
+        slotCache.clear()
         return true
     }
 
@@ -80,10 +84,11 @@ internal class Press private constructor(
         return all.filter { it.bound >= limit }.sortedByDescending { it.bound }.take(MAX_PLACEMENTS)
     }
 
-    private fun slots(start: Double, into: FloatArray) {
-        for (h in into.indices) {
+    /** Belege je Rasterplatz ab [start]; viele Kombinationen aus Lage und Periode treffen denselben Beginn. */
+    private fun slotsFrom(start: Double): FloatArray = slotCache.getOrPut((start * 1e4).roundToLong()) {
+        FloatArray(MAX_SLOT + 1) { h ->
             val t = start + h * BIT_MS * scale
-            into[h] += evidence.between(t, t + HALF_BIT_MS * scale)
+            evidence.between(t, t + HALF_BIT_MS * scale)
         }
     }
 
@@ -94,8 +99,7 @@ internal class Press private constructor(
 
     /** Nur das erste Telegramm; was danach kommt, zählt weder dafür noch dagegen. */
     private fun single(family: LearnFamily, start: Double): Placement {
-        val slots = FloatArray(MAX_SLOT + 1)
-        slots(start, slots)
+        val slots = slotsFrom(start)
         val lead = lead(family)
         val front = 2 * on(start, -lead - GAP_MS, lead) - evidence.between(evidence.beginMs, start + TAIL_FROM_MS)
         return Placement(slots, front)
@@ -143,7 +147,8 @@ internal class Press private constructor(
                 val origin = start + n * period
                 if (origin - lead - GAP_MS > evidence.endMs) break
                 fixed += 2 * on(origin, -lead - GAP_MS, lead)
-                slots(origin, slots)
+                val more = slotsFrom(origin)
+                for (h in slots.indices) slots[h] += more[h]
                 into += Placement(slots.copyOf(), fixed)
             }
             period += unit

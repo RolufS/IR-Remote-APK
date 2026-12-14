@@ -138,7 +138,7 @@ internal class FrameAnalyzer {
         sample.sort(0, count)
         noises[next] = sample[count / 2] * MEDIAN_TO_SIGMA
         val known = min(stored + 1 - MIN_HISTORY, HISTORY)
-        for (i in 0 until known) sample[i] = noises[Math.floorMod(next - i, HISTORY)]
+        for (i in 0 until known) sample[i] = noises[(next - i).mod(HISTORY)]
         sample.sort(0, known)
         return sample[known / 3]
     }
