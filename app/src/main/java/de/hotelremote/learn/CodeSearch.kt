@@ -1,0 +1,163 @@
+package de.hotelremote.learn
+
+import java.util.PriorityQueue
+
+/**
+ * Ergebnis der Suche über alle Tastendrücke einer Protokollfamilie. Werte in Marken-Einheiten (siehe [PressEvidence]):
+ * Ein Code, der eine Marke woanders hat, verliert bei jedem vollständigen Sehen 2 an der falschen und 2 an der richtigen
+ * Stelle.
+ */
+internal class SearchResult(
+    val family: LearnFamily,
+    val code: Int,
+    val score: Float,
+    /** Bester anderer Code mit passendem Komplement. */
+    val runnerUp: Float,
+    /** Beste Folge aus 32 freien Bits und die beste andere. */
+    val freeCode: Int,
+    val freeScore: Float,
+    val freeRunnerUp: Float,
+    /** Wert von [code] je Druck. */
+    val perPress: FloatArray,
+)
+
+/** Sucht den Code, der alle Tastendrücke zusammen am besten erklärt; jeder Druck darf dabei seine beste Lage wählen. */
+internal class CodeSearch(private val family: LearnFamily, private val presses: List<Press>) {
+    private val lists = presses.map { it.placements(family) }
+    private val scores = FloatArray(256)
+    private val codes = IntArray(256)
+    private val work = FloatArray(33)
+    private val known = HashMap<Int, Float>()
+
+    fun withAddress(address: Int): SearchResult {
+        for (command in 0..255) score(address or (command shl 16) or ((command xor 0xFF) shl 24))
+        val seeds = beam()
+        val free = HashSet<Int>()
+        for (s in seeds) free += climb(CodePaths.freeCode(s)) { CodePaths.freeCode(it) }
+        val best = known.entries.filter { address == (it.key and 0xFFFF) && CodePaths.isNec(it.key) }.maxBy { it.value }.key
+        return result(best, free) { it and 0xFFFF == address }
+    }
+
+    fun withoutAddress(): SearchResult {
+        val free = HashSet<Int>()
+        val nec = HashSet<Int>()
+        for (s in beam()) {
+            free += climb(CodePaths.freeCode(s)) { CodePaths.freeCode(it) }
+            nec += climb(bestNec(s)) { bestNec(it) }
+        }
+        var best = nec.maxBy { score(it) }
+        // Nachbarn bei gleicher Lage der Drücke: jedes Adressbit einmal erzwungen anders, dazu die besten anderen Befehle
+        repeat(2) {
+            val sum = sumFor(best)
+            CodePaths.necCodes(sum, scores, codes)
+            val limit = scores.sortedDescending()[MAX_COMMANDS]
+            for (c in 0..255) if (scores[c] > limit) score(codes[c])
+            for (bit in 0 until 16) {
+                CodePaths.necCodes(sum, scores, codes, forcedBit = bit, forcedValue = 1 - (best ushr bit and 1))
+                score(codes[scores.indices.maxBy { scores[it] }])
+            }
+            best = known.entries.filter { CodePaths.isNec(it.key) }.maxBy { it.value }.key
+        }
+        return result(best, free) { true }
+    }
+
+    private fun result(best: Int, free: Set<Int>, allowed: (Int) -> Boolean): SearchResult {
+        val freeStart = (free + best).maxBy { score(it) }
+        val sum = sumFor(freeStart)
+        for (bit in 0 until 32) score(CodePaths.freeCode(sum, bit, 1 - (freeStart ushr bit and 1)))
+        val freeBest = known.maxBy { it.value }.key
+        return SearchResult(
+            family, best, score(best),
+            known.filter { it.key != best && CodePaths.isNec(it.key) && allowed(it.key) }.maxOfOrNull { it.value } ?: 0f,
+            freeBest, score(freeBest),
+            known.filter { it.key != freeBest }.maxOfOrNull { it.value } ?: 0f,
+            FloatArray(presses.size) { bestPlacement(lists[it], best).let { p -> p.fixed + 2 * CodePaths.value(p.slots, best) } },
+        )
+    }
+
+    /** Genauer Gesamtwert eines Codes. */
+    private fun score(code: Int): Float = known.getOrPut(code) {
+        var sum = 0f
+        for (list in lists) {
+            val p = bestPlacement(list, code)
+            sum += p.fixed + 2 * CodePaths.value(p.slots, code)
+        }
+        sum
+    }
+
+    private fun bestPlacement(list: List<Placement>, code: Int): Placement {
+        var best = list[0]
+        var bestValue = Float.NEGATIVE_INFINITY
+        for (p in list) {
+            if (p.bound <= bestValue) break // nach Obergrenze sortiert
+            val v = p.fixed + 2 * CodePaths.value(p.slots, code)
+            if (v > bestValue) {
+                bestValue = v
+                best = p
+            }
+        }
+        return best
+    }
+
+    private fun sumFor(code: Int): FloatArray {
+        val sum = FloatArray(Press.MAX_SLOT + 1)
+        for (list in lists) {
+            val slots = bestPlacement(list, code).slots
+            for (h in sum.indices) sum[h] += slots[h]
+        }
+        return sum
+    }
+
+    private fun bestNec(slots: FloatArray): Int {
+        CodePaths.necCodes(slots, scores, codes)
+        return codes[scores.indices.maxBy { scores[it] }]
+    }
+
+    /** Abwechselnd die Lagen zum Code und den Code zu den Lagen verbessern, bis sich nichts mehr ändert. */
+    private inline fun climb(start: Int, next: (FloatArray) -> Int): Int {
+        var code = start
+        var value = score(code)
+        repeat(MAX_CLIMB) {
+            val other = next(sumFor(code))
+            val v = score(other)
+            if (v <= value) return code
+            code = other
+            value = v
+        }
+        return code
+    }
+
+    private class State(val slots: FloatArray, val fixed: Float, val value: Float)
+
+    /** Baut die Summe der Belege Druck für Druck auf und behält die besten gemeinsamen Lagen. */
+    private fun beam(): List<FloatArray> {
+        val order = lists.sortedByDescending { it[0].bound }.take(BEAM_PRESSES)
+        var states = listOf(State(FloatArray(Press.MAX_SLOT + 1), 0f, 0f))
+        val sum = FloatArray(Press.MAX_SLOT + 1)
+        for (list in order) {
+            val grown = PriorityQueue<State>(BEAM_WIDTH + 1) { a, b -> a.value.compareTo(b.value) }
+            for (s in states) for (p in list) {
+                // Mehr als die Obergrenze kann die neue Lage nicht beitragen; beide Listen sind absteigend geordnet.
+                if (grown.size == BEAM_WIDTH && s.value + p.bound <= grown.peek()!!.value) break
+                for (h in sum.indices) sum[h] = s.slots[h] + p.slots[h]
+                val fixed = s.fixed + p.fixed
+                val value = fixed + 2 * CodePaths.bestFree(sum, work)
+                if (grown.size == BEAM_WIDTH) {
+                    if (value <= grown.peek()!!.value) continue
+                    grown.poll()
+                }
+                grown += State(sum.copyOf(), fixed, value)
+            }
+            states = grown.sortedByDescending { it.value }
+        }
+        return states.take(SEEDS).map { it.slots }
+    }
+
+    private companion object {
+        const val BEAM_WIDTH = 40
+        const val BEAM_PRESSES = 6
+        const val SEEDS = 16
+        const val MAX_CLIMB = 6
+        const val MAX_COMMANDS = 24
+    }
+}
