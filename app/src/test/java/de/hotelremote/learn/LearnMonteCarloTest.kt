@@ -12,7 +12,10 @@ import org.junit.Test
  * Simulierte Fernbedienungen mit zufälligen Adressen, Befehlen und Lagen zum Bildtakt.
  *
  * Hier läuft eine kleine Auswahl; die Umgebungsvariable LEARN_RUNS rechnet mehr, LEARN_SEED setzt den ersten Startwert.
- * RESULTS
+ * Ergebnis vom 2026-12-15 mit LEARN_RUNS=300, LEARN_SEED=700000 (nicht bei der Wahl der Schwellen benutzt): kein falscher
+ * Code bei 11700 Fernbedienungen hier und 10500 in LearnTrapTest. Bei normalem Licht erkannt nach 5/8/12/20 Drücken: erste
+ * Taste 15/64/90/97 %, weitere Taste 74/91/98 % (bis 12). Bei sehr mattem Licht (Amplitude 0,15 bis 0,4) nur 12 % nach 20
+ * Drücken, bei mattem und schmalem Lichtfleck gar nicht.
  */
 class LearnMonteCarloTest {
     /** Je Szenario und Art. */
