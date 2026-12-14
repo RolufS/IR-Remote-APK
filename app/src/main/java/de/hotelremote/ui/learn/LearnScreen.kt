@@ -160,12 +160,12 @@ fun LearnScreen(
 @Composable
 private fun keyText(key: String): String = keyName(LocalResources.current, key)
 
-/** Scrollt, wenn Schrift oder Bildschirm es brauchen. */
+/** Scrollt, wenn Schrift oder Bildschirm es brauchen; sonst steht der Inhalt bei [bottom] unten. */
 @Composable
-private fun Page(content: @Composable () -> Unit) {
+private fun Page(bottom: Boolean = false, content: @Composable () -> Unit) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp, if (bottom) Alignment.Bottom else Alignment.Top),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) { content() }
 }
@@ -247,8 +247,9 @@ private fun CameraDenied(camera: CameraAccess, actions: LearnActions) {
     if (camera.permanent) Action(stringResource(R.string.learn_open_settings), "learn_settings", SourceBrush, actions.onSettings)
 }
 
+/** Unten auf dem Bildschirm, weil oben das Papier über der Kamera liegt. */
 @Composable
-private fun Listen(key: String, session: LearnSession, live: LearnLive, camera: CameraAccess, actions: LearnActions) = Page {
+private fun Listen(key: String, session: LearnSession, live: LearnLive, camera: CameraAccess, actions: LearnActions) = Page(bottom = true) {
     val progress = session.progress
     // Bis die Kamera die neue Taste übernommen hat, gehört das Ergebnis noch zur vorigen.
     val state = live.state.takeIf { live.request == progress.request }

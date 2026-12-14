@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -28,7 +29,7 @@ import de.hotelremote.ui.theme.RemoteColors
 internal fun LearnSketch(modifier: Modifier = Modifier) {
     val description = stringResource(R.string.learn_sketch)
     Canvas(
-        modifier.widthIn(max = 300.dp).fillMaxWidth().aspectRatio(1.35f).semantics {
+        modifier.widthIn(max = 300.dp).fillMaxWidth().aspectRatio(1.35f).clipToBounds().semantics {
             contentDescription = description
             role = Role.Image
         },

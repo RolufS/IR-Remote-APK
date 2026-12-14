@@ -84,6 +84,13 @@ class LearnAppTest {
 
     private fun exists(tag: String) = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     private fun waitForTag(tag: String) = rule.waitUntil(10_000) { exists(tag) }
+
+    /** Mit waitForIdle: sonst meldet unter Robolectric niemand Zustände, die außerhalb von Compose (onResume) geändert wurden. */
+    private fun waitForCamera() = rule.waitUntil(10_000) {
+        rule.waitForIdle()
+        camera.isOpen
+    }
+
     private fun tap(tag: String) {
         waitForTag(tag)
         rule.onNodeWithTag(tag).performScrollTo().performClick()
@@ -104,7 +111,7 @@ class LearnAppTest {
     }
 
     private fun press(command: Int, until: String) {
-        rule.waitUntil(5_000) { camera.isOpen }
+        waitForCamera()
         camera.press(code(command)) {
             rule.waitForIdle()
             exists(until)
@@ -220,10 +227,10 @@ class LearnAppTest {
             activity.moveToState(Lifecycle.State.STARTED)
             assertFalse(camera.isOpen)
             activity.moveToState(Lifecycle.State.RESUMED)
-            rule.waitUntil(5_000) { camera.isOpen }
+            waitForCamera()
             activity.recreate()
             waitForTag("learn_learned")
-            rule.waitUntil(5_000) { camera.isOpen }
+            waitForCamera()
             activity.onActivity { assertTrue(it.window.decorView.let { v -> anyKeepsScreenOn(v) }) }
 
             tap("learn_next")
@@ -236,7 +243,7 @@ class LearnAppTest {
             grant()
             activity.moveToState(Lifecycle.State.STARTED)
             activity.moveToState(Lifecycle.State.RESUMED)
-            rule.waitUntil(5_000) { camera.isOpen }
+            waitForCamera()
             // Zurück mit ungespeicherten Tasten fragt erst.
             activity.onActivity { it.onBackPressedDispatcher.onBackPressed() }
             waitForTag("learn_discard")
@@ -258,7 +265,7 @@ class LearnAppTest {
             openFromMenu()
             tap("learn_start")
             pick(Keys.VOL_DOWN)
-            rule.waitUntil(5_000) { camera.isOpen }
+            waitForCamera()
             camera.listener!!.onProblem(CameraProblem.IN_USE)
             waitForTag("learn_problem")
             tap("learn_retry")
