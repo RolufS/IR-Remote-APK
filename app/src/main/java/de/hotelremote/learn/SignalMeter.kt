@@ -4,12 +4,13 @@ package de.hotelremote.learn
 internal class SignalMeter {
     private val litAt = DoubleArray(BLOCKS) { Double.NEGATIVE_INFINITY }
 
+    /** Nur Bilder mit mindestens einer Marke zählen, sonst schlüge die Anzeige auch bei Handbewegungen aus. */
     fun add(f: FrameLines): Int {
         var from = -1f
         var until = -1f
         for (i in 0..f.edgeRow.size) {
             // Strecke zwischen Flanke i-1 und i; am Bildrand ist sie hell, wenn die angrenzende Flanke das sagt.
-            if (f.edgeRow.isEmpty()) break
+            if (f.marks.isEmpty()) break
             val on = if (i == 0) !f.edgeRising[0] else f.edgeRising[i - 1]
             if (!on) continue
             val a = if (i == 0) 0f else f.edgeRow[i - 1]

@@ -32,20 +32,29 @@ internal class Press private constructor(
     /** Takt der Fernbedienung, nur aus diesem Druck. */
     val clock: Double get() = clockProduct / clockSquare
     private var scale = 0.0
-    private val placements = HashMap<LearnFamily, List<Placement>>()
+    private val scales = DoubleArray(LearnFamily.entries.size)
+    private val placements = Array<List<Placement>>(LearnFamily.entries.size) { emptyList() }
 
     /** Anteil der Belege, den das am besten passende Telegramm erklärt. */
-    var fit = 0f
-        private set
+    val fit: Float get() = bound / maximum
 
-    fun placements(family: LearnFamily): List<Placement> = placements.getValue(family)
+    /** Obergrenze für jeden Code jeder Familie. */
+    val bound: Float get() = LearnFamily.entries.maxOf { bound(it) }
 
-    /** Rechnet die Lagen neu, wenn sich der geschätzte Takt der Fernbedienung [newScale] merklich geändert hat. */
-    fun align(newScale: Double) {
-        if (abs(newScale - scale) < SCALE_STEP) return
+    fun bound(family: LearnFamily): Float = placements(family).firstOrNull()?.bound ?: 0f
+
+    fun placements(family: LearnFamily): List<Placement> = placements[family.ordinal]
+
+    /**
+     * Rechnet die Lagen für eine Familie neu, deren Takt merklich vom geschätzten [newScale] der Fernbedienung abweicht.
+     * false: alles aktuell. Aufgeteilt, weil ein Schritt einige Millisekunden braucht.
+     */
+    fun alignNext(newScale: Double): Boolean {
+        val family = LearnFamily.entries.firstOrNull { abs(scales[it.ordinal] - newScale) >= SCALE_STEP } ?: return false
         scale = newScale
-        for (family in LearnFamily.entries) placements[family] = place(family)
-        fit = LearnFamily.entries.maxOf { f -> placements(f).maxOfOrNull { it.bound } ?: 0f } / maximum
+        scales[family.ordinal] = newScale
+        placements[family.ordinal] = place(family)
+        return true
     }
 
     private fun place(family: LearnFamily): List<Placement> {
@@ -124,6 +133,10 @@ internal class Press private constructor(
         val phase = phase(later, unit)
         var period = phase + ceil((start + MIN_PERIOD_MS - phase) / unit) * unit - start
         while (period <= MAX_PERIOD_MS) {
+            if (!startsTelegram(start + period, lead)) {
+                period += unit
+                continue
+            }
             val slots = single.slots.copyOf()
             var fixed = single.fixed - fixedTail
             for (n in 1..MAX_REPEATS) {
@@ -137,19 +150,25 @@ internal class Press private constructor(
         }
     }
 
+    /** Schneller Ausschluss: Ruhe, Vorspann, Pause und erste Marke dürfen dem Gesehenen nicht klar widersprechen. */
+    private fun startsTelegram(origin: Double, lead: Double): Boolean =
+        on(origin, -lead - GAP_MS - QUIET_MS, QUIET_MS) < 1 && on(origin, -lead - GAP_MS, lead) > -1 &&
+            on(origin, -GAP_MS, GAP_MS) < 1 && on(origin, 0.0, HALF_BIT_MS) > -0.5f
+
     companion object {
         /** 32 Bits belegen höchstens 64 Schritte, danach kommt die Schlussmarke. */
         const val MAX_SLOT = 64
         private const val GAP_MS = 8 * HALF_BIT_MS
+        private const val QUIET_MS = 8.0
         private const val MAX_REPEATS = 4
         private const val MIN_PERIOD_MS = 92.0
         private const val MAX_PERIOD_MS = 140.0
-        private const val PERIOD_STEP_MS = 0.2
+        private const val PERIOD_STEP_MS = 0.4
 
         /** Ab hier kann nur noch eine Wiederholung kommen: Das längste Telegramm mit Komplement endet nach 64 ms. */
         private const val TAIL_FROM_MS = 76.0
         private const val SECOND_TO_MS = 205.0
-        private const val SCALE_STEP = 0.001
+        private const val SCALE_STEP = 0.002
         private const val PLACEMENT_SLACK = 12f
         private const val REPEAT_SLACK = 30f
         private const val MAX_PLACEMENTS = 40

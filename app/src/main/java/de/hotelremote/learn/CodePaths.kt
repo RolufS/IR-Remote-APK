@@ -8,14 +8,25 @@ internal object CodePaths {
     private const val BITS = 32
     private const val NONE = -1e9f
 
-    fun value(slots: FloatArray, code: Int): Float {
+    /** Rasterplätze der 33 Marken. */
+    fun positions(code: Int, into: IntArray) {
         var h = 0
-        var sum = slots[0]
+        into[0] = 0
         for (k in 0 until BITS) {
             h += 1 + (code ushr k and 1)
-            sum += slots[h]
+            into[k + 1] = h
         }
-        return sum
+    }
+
+    /** Rasterplätze der Marken als Bitmenge; Platz 64 (nur bei 32 Einsen) fehlt. */
+    fun marks(code: Int): Long {
+        var h = 0
+        var set = 1L
+        for (k in 0 until BITS) {
+            h += 1 + (code ushr k and 1)
+            if (h < Long.SIZE_BITS) set = set or (1L shl h)
+        }
+        return set
     }
 
     /** Höchster Wert aller Bitfolgen; [best] ist Arbeitsspeicher für 33 Werte. */

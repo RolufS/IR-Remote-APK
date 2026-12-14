@@ -24,14 +24,25 @@ internal class PressEvidence private constructor(
     /** Summe der Belege im Zeitfenster. */
     fun between(from: Double, to: Double): Float {
         var result = 0f
-        for (i in startMs.indices) {
+        var i = firstEndingAfter(from)
+        while (i < startMs.size && startMs[i] < to) {
             val rows = sums[i].size - 1
-            val a = (from - startMs[i]) / rowMs
-            val b = (to - startMs[i]) / rowMs
-            if (b <= 0 || a >= rows) continue
-            result += at(sums[i], b, rows) - at(sums[i], a, rows)
+            result += at(sums[i], (to - startMs[i]) / rowMs, rows) - at(sums[i], (from - startMs[i]) / rowMs, rows)
+            i++
         }
         return result
+    }
+
+    private val frameMs = (sums[0].size - 1) * rowMs
+
+    private fun firstEndingAfter(time: Double): Int {
+        var low = 0
+        var high = startMs.size
+        while (low < high) {
+            val mid = (low + high) ushr 1
+            if (startMs[mid] + frameMs > time) high = mid else low = mid + 1
+        }
+        return low
     }
 
     private fun at(sum: FloatArray, row: Double, rows: Int): Float =

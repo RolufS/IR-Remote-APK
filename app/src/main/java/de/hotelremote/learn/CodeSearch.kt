@@ -17,6 +17,11 @@ internal class SearchResult(
     val freeCode: Int,
     val freeScore: Float,
     val freeRunnerUp: Float,
+    /**
+     * Beleg für die am schwächsten gesehene Marke, die [code] von einem ähnlich guten anderen Code unterscheidet.
+     * Schützt davor, dass allein scheinbares Dunkel an den Stellen eines anderen Codes entscheidet.
+     */
+    val weakestMark: Float,
     /** Wert von [code] je Druck. */
     val perPress: FloatArray,
 )
@@ -27,6 +32,7 @@ internal class CodeSearch(private val family: LearnFamily, private val presses: 
     private val scores = FloatArray(256)
     private val codes = IntArray(256)
     private val work = FloatArray(33)
+    private val path = IntArray(33)
     private val known = HashMap<Int, Float>()
 
     fun withAddress(address: Int): SearchResult {
@@ -56,6 +62,8 @@ internal class CodeSearch(private val family: LearnFamily, private val presses: 
                 CodePaths.necCodes(sum, scores, codes, forcedBit = bit, forcedValue = 1 - (best ushr bit and 1))
                 score(codes[scores.indices.maxBy { scores[it] }])
             }
+            // Verschobene Marken in der Adresse: Bei anderer Lage der Drücke können sie besser sein, als obige Suche sieht.
+            for (a in 0 until 16) for (b in a until 16) score(best xor (1 shl a) xor (if (a == b) 0 else 1 shl b))
             best = known.entries.filter { CodePaths.isNec(it.key) }.maxBy { it.value }.key
         }
         return result(best, free) { true }
@@ -71,26 +79,51 @@ internal class CodeSearch(private val family: LearnFamily, private val presses: 
             known.filter { it.key != best && CodePaths.isNec(it.key) && allowed(it.key) }.maxOfOrNull { it.value } ?: 0f,
             freeBest, score(freeBest),
             known.filter { it.key != freeBest }.maxOfOrNull { it.value } ?: 0f,
-            FloatArray(presses.size) { bestPlacement(lists[it], best).let { p -> p.fixed + 2 * CodePaths.value(p.slots, best) } },
+            weakestMark(best, allowed),
+            FloatArray(presses.size).also { values ->
+                CodePaths.positions(best, path)
+                for (i in values.indices) values[i] = valueOf(bestPlacement(lists[i]))
+            },
         )
+    }
+
+    private fun weakestMark(best: Int, allowed: (Int) -> Boolean): Float {
+        val sum = sumFor(best)
+        val marks = CodePaths.marks(best)
+        val limit = score(best) - CLOSE
+        var weakest = Float.MAX_VALUE
+        for ((code, value) in known) {
+            if (code == best || value < limit || !allowed(code)) continue
+            val own = marks and CodePaths.marks(code).inv()
+            for (h in 0 until Long.SIZE_BITS) if (own ushr h and 1L == 1L) weakest = minOf(weakest, sum[h])
+        }
+        return weakest
     }
 
     /** Genauer Gesamtwert eines Codes. */
     private fun score(code: Int): Float = known.getOrPut(code) {
+        CodePaths.positions(code, path)
         var sum = 0f
-        for (list in lists) {
-            val p = bestPlacement(list, code)
-            sum += p.fixed + 2 * CodePaths.value(p.slots, code)
-        }
+        for (list in lists) sum += valueOf(bestPlacement(list))
         sum
     }
 
-    private fun bestPlacement(list: List<Placement>, code: Int): Placement {
+    /** Wert des Codes in [path] bei dieser Lage. */
+    private fun valueOf(p: Placement): Float {
+        val slots = p.slots
+        var sum = 0f
+        for (h in path) sum += slots[h]
+        return p.fixed + 2 * sum
+    }
+
+    /** Beste Lage eines Drucks für den Code in [path]. */
+    private fun bestPlacement(list: List<Placement>): Placement {
         var best = list[0]
         var bestValue = Float.NEGATIVE_INFINITY
-        for (p in list) {
+        for (i in list.indices) {
+            val p = list[i]
             if (p.bound <= bestValue) break // nach Obergrenze sortiert
-            val v = p.fixed + 2 * CodePaths.value(p.slots, code)
+            val v = valueOf(p)
             if (v > bestValue) {
                 bestValue = v
                 best = p
@@ -101,8 +134,9 @@ internal class CodeSearch(private val family: LearnFamily, private val presses: 
 
     private fun sumFor(code: Int): FloatArray {
         val sum = FloatArray(Press.MAX_SLOT + 1)
+        CodePaths.positions(code, path)
         for (list in lists) {
-            val slots = bestPlacement(list, code).slots
+            val slots = bestPlacement(list).slots
             for (h in sum.indices) sum[h] += slots[h]
         }
         return sum
@@ -159,5 +193,8 @@ internal class CodeSearch(private val family: LearnFamily, private val presses: 
         const val SEEDS = 16
         const val MAX_CLIMB = 6
         const val MAX_COMMANDS = 24
+
+        /** Zwei an verschiedenen Stellen einmal gesehene Marken: Nur näher liegende Codes brauchen die Einzelprüfung. */
+        const val CLOSE = 8f
     }
 }
