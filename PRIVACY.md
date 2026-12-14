@@ -36,7 +36,7 @@ kein Tracking.
   bedingt die IP-Adresse der Anfrage; zur Verarbeitung dort siehe die
   Datenschutzerklärung von Open-Meteo (https://open-meteo.com/en/terms). Beim
   Entwickler kommen keine Daten an. Ausschalten beendet alle Abrufe.
-- Die Code-Datenbanken für Fernseher und Klimaanlagen sind in der App enthalten.
+- Die Code-Datenbanken für Fernseher, Receiver, Klimaanlagen und Ventilatoren sind in der App enthalten.
 - **Keine Werbung, keine Analyse.** Die App enthält keine Werbung und keine
   Bibliotheken für Analyse, Tracking oder Absturzberichte.
 - **Keine Weitergabe.** Außer dem oben beschriebenen, von dir eingeschalteten
@@ -53,8 +53,8 @@ kein Tracking.
   benutzten Fernbedienung und ihre Tasten; nichts ist änderbar, es werden keine
   weiteren Daten angezeigt und keine Daten erhoben.
 - **Berechtigungen:**
-  - „Infrarot senden“ (`android.permission.TRANSMIT_IR`), um Signale an den
-    Fernseher bzw. die Klimaanlage zu senden.
+  - „Infrarot senden“ (`android.permission.TRANSMIT_IR`), um Signale an
+    Fernseher, Receiver, Klimaanlage oder Ventilator zu senden.
   - „Internetzugriff“ (`android.permission.INTERNET`) – nur für die optionale
     Außentemperatur (siehe oben); ohne Einschalten unbenutzt.
   - „Wecker und Erinnerungen“ (`android.permission.SCHEDULE_EXACT_ALARM`),
@@ -98,7 +98,7 @@ of the chosen place are sent to Open-Meteo. No accounts, no ads, no tracking.
   runs). There is no location permission, no account, no identifier and no advertising ID. As with any web server,
   Open-Meteo technically sees the IP address of the request; see Open-Meteo's terms and privacy policy
   (https://open-meteo.com/en/terms). Nothing reaches the developer. Turning it off ends all requests.
-- The code databases for TVs and air conditioners are bundled with the app.
+- The code databases for TVs, set-top boxes, air conditioners and fans are bundled with the app.
 - **No ads, no analytics.** No advertising and no analytics, tracking or crash-reporting libraries.
 - **No sharing.** Apart from the weather request described above, which you turn on yourself, no data is shared
   with third parties.

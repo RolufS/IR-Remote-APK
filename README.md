@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/RolufS/IR-Remote-APK/releases/latest"><img src="https://img.shields.io/badge/Version-1.8.0-2C5199" alt="Version 1.8.0"></a>
+  <a href="https://github.com/RolufS/IR-Remote-APK/releases/latest"><img src="https://img.shields.io/badge/Version-1.9.0-2C5199" alt="Version 1.9.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/Lizenz-MIT-2F9E44" alt="Lizenz: MIT"></a>
   <img src="https://img.shields.io/badge/No%20ads%20%C2%B7%20No%20tracking%20%C2%B7%20Internet%20only%20for%20optional%20weather-CF3B31" alt="No ads · No tracking · Internet only for optional weather">
   <img src="https://img.shields.io/badge/Android-6%2B-3DDC84?logo=android&logoColor=white" alt="Android 6+">
@@ -33,7 +33,7 @@ nicht anfassen – und wer seinen Fire TV Stick mitbringt, muss trotzdem erst au
 HDMI-Eingang umschalten. Die Fernbedienungs-Apps im Play Store sind meist voller Werbung und
 Tracker. Diese App macht nur eins: Sie findet den Code für den Fernseher und sendet ihn per
 Infrarot – ohne Werbung, ohne Datensammeln, ohne Internet (außer für die optionale Außentemperatur). Seit
-Version 1.8.0 bedient sie auch Klimaanlagen.
+Version 1.8.0 bedient sie auch Klimaanlagen, seit 1.9.0 auch Receiver/Set-Top-Boxen und Ventilatoren.
 
 ## Funktionen
 
@@ -62,6 +62,11 @@ Version 1.8.0 bedient sie auch Klimaanlagen.
 - Klima-Bildschirm mit großer Soll-Temperatur, −/+, Modus, Lüfter und Swing; Raum mit Fernseher und Klimaanlage: einfach zwischen „TV“ und „Klima“ wischen.
 - Optional die Außentemperatur („Draußen 31 °C · Pattaya · vor 12 min“, Wetterdaten Open-Meteo.com, CC BY 4.0) – Standard aus, Ort per Suche, keine Standortberechtigung.
 - Klima-Automatik „kühler als draußen“: z. B. 5 °C unter der Außentemperatur, aber nicht kälter als 25 °C; prüft alle 30 Minuten und sendet nur, wenn sich das Ziel ändert. Das Handy muss dafür im Raum liegen.
+
+**📦 Receiver und Ventilatoren**
+- Receiver und Set-Top-Boxen mit Ziffern, Steuerkreuz und Guide-Taste; Wiedergabe- und Farbtasten unter „Weitere Tasten“.
+- Ventilatoren mit Stufe, Schwenken, Modus, Timer, Nacht und Licht – angezeigt wird nur, was das Gerät kann.
+- Ein Raum fasst Fernseher, Receiver, Klimaanlage und Ventilator zusammen; gewechselt wird per Wischen.
 
 **🌍 11 Sprachen** – Deutsch, Englisch, Chinesisch (vereinfacht), Hindi, Spanisch, Französisch, Arabisch, Bengalisch, Portugiesisch, Russisch, Indonesisch.
 
@@ -115,7 +120,7 @@ genaue Aussehen hängt vom Hersteller ab.</sub>
 2. Auf dem Handy öffnen und die Installation aus unbekannten Quellen für den Browser bzw. Dateimanager erlauben.
 3. Beim ersten Start die Sprache wählen – danach führt der Assistent zur passenden Fernbedienung.
 
-Per USB: `adb install -r Fernbedienung-1.8.0.apk`
+Per USB: `adb install -r Fernbedienung-1.9.0.apk`
 
 **Xiaomi / Redmi / POCO (MIUI, HyperOS):** Für `adb install` in den Entwickleroptionen „Installation über USB“
 einschalten. Damit der Sleep-Timer auch bei geschlossener App zuverlässig auslöst, in den App-Infos unter
@@ -297,12 +302,12 @@ Widget-Info
 ```
 ./gradlew :app:assembleRelease
 mkdir -p dist
-cp app/build/outputs/apk/release/app-release.apk dist/Fernbedienung-1.8.0.apk
+cp app/build/outputs/apk/release/app-release.apk dist/Fernbedienung-1.9.0.apk
 ```
 
 Gradle legt `app/build/outputs/apk/release/app-release.apk` an; die Kopie unter
-`dist/Fernbedienung-1.8.0.apk` ist die Datei zum Installieren (`dist/` steht nicht
-im Repo). Installieren per USB: `adb install -r dist/Fernbedienung-1.8.0.apk`.
+`dist/Fernbedienung-1.9.0.apk` ist die Datei zum Installieren (`dist/` steht nicht
+im Repo). Installieren per USB: `adb install -r dist/Fernbedienung-1.9.0.apk`.
 
 Zum Signieren stehen
 in `~/.gradle/gradle.properties` (außerhalb des Repos) vier Properties:
@@ -323,7 +328,7 @@ Schlüssel signiert wie das APK (Properties wie oben):
 ```
 ./gradlew :app:bundleRelease
 mkdir -p dist
-cp app/build/outputs/bundle/release/app-release.aab dist/Fernbedienung-1.8.0.aab
+cp app/build/outputs/bundle/release/app-release.aab dist/Fernbedienung-1.9.0.aab
 ```
 
 Play App Signing: Beim ersten Upload fragt die Play Console nach dem
@@ -455,7 +460,7 @@ wenn irdb enthalten ist. Der Standard-Build verwendet irdb nicht.
 ## English
 
 **Fernbedienung** ("TV Remote") turns an Android phone with an infrared blaster into a remote control for hotel
-TVs and, since 1.8.0, air conditioners – no ads, no tracking, internet only for the optional outdoor temperature. A short wizard finds the right code: pick the brand, tap MUTE
+TVs and, since 1.8.0, air conditioners as well as, since 1.9.0, set-top boxes and fans – no ads, no tracking, internet only for the optional outdoor temperature. A short wizard finds the right code: pick the brand, tap MUTE
 and say whether the TV reacted; for unknown brands a scan sends power-off codes until the TV switches off. The
 remote has number keys, a D-pad, color keys and – if the TV supports it – direct HDMI 1–4 keys, handy for a Fire TV
 Stick. Automations send several keys with one tap and can be recorded simply by using the remote; templates help
@@ -473,7 +478,7 @@ Play it is offered only to such phones.
 ## Quellen und Lizenz
 
 - Der Code steht unter der [MIT-Lizenz](LICENSE).
-- Die Infrarot-Codes in `app/src/main/assets/codes.db` stammen aus der
+- Die Infrarot-Codes in `app/src/main/assets/codes.db`, `codes_box.db` und `codes_fan.db` stammen aus der
   [Flipper-IRDB](https://github.com/Lucaslhm/Flipper-IRDB) (CC0-1.0).
 - Die Klima-Codes in `app/src/main/assets/ac_codes.db` stammen aus
   [SmartIR](https://github.com/smartHomeHub/SmartIR) (MIT).
