@@ -19,28 +19,41 @@ internal class RowTime {
  * passt jeder einzelne Druck wieder, ergibt aber einen falschen Code. Erst alle Drücke zusammen verraten das, weil jeder
  * die Bildgrenze an einer anderen Stelle hat. Deshalb wird je Annahme der beste gemeinsame Code gesucht.
  */
-internal class RowTimeCheck(presses: Collection<Press>, private val clock: Double) {
+internal class RowTimeCheck(presses: Collection<Press>, private val clock: Double, current: Double) {
     private val presses = presses.sortedByDescending { it.maximum }.take(MAX_PRESSES)
-    private val queue = ArrayDeque(FACTORS)
+    private val queue = ArrayDeque(listOf(current) + FACTORS.filter { abs(it - current) > FINE / 2 })
     private val scores = HashMap<Double, Float>()
     private var refined = false
 
-    /** Rechnet eine Annahme; true, wenn alle fertig sind. */
+    /** Rechnet die nächste Annahme, die Arbeit macht; true, wenn alle fertig sind. */
     fun step(): Boolean {
-        val factor = queue.removeFirst()
-        scores[factor] = score(factor)
-        if (queue.isEmpty() && !refined) {
-            refined = true
-            queue += best - FINE
-            queue += best + FINE
-        }
+        do {
+            val factor = queue.removeFirst()
+            val searched = evaluate(factor)
+            if (queue.isEmpty() && !refined) {
+                refined = true
+                queue += best - FINE
+                queue += best + FINE
+            }
+        } while (!searched && queue.isNotEmpty())
         return queue.isEmpty()
     }
 
-    private fun score(factor: Double): Float {
+    /** false, wenn die Annahme ohne Suche ausscheidet. */
+    private fun evaluate(factor: Double): Boolean {
         val scale = clock * factor
-        if (abs(scale - 1) > MAX_CLOCK_ERROR) return 0f
-        return LearnFamily.entries.maxOf { f -> CodeSearch(f, presses.map { it.quickPlacements(f, scale, factor) }).bestScore() }
+        var score = 0f
+        if (abs(scale - 1) <= MAX_CLOCK_ERROR) {
+            val top = scores.values.maxOrNull() ?: 0f
+            for (family in LearnFamily.entries) {
+                val lists = presses.map { it.quickPlacements(family, scale, factor) }
+                // Mehr als die Summe der Obergrenzen kann kein gemeinsamer Code erreichen.
+                val bound = lists.sumOf { it[0].bound.toDouble() }.toFloat()
+                score = maxOf(score, if (bound < maxOf(score, top - CLEARLY_WORSE)) bound else CodeSearch(family, lists).bestScore())
+            }
+        }
+        scores[factor] = score
+        return score > 0
     }
 
     val best: Double get() = scores.maxBy { it.value }.key
@@ -58,5 +71,8 @@ internal class RowTimeCheck(presses: Collection<Press>, private val clock: Doubl
         private const val FINE = 0.005
         private const val NEAR = 0.0149
         private const val MAX_PRESSES = 6
+
+        /** Ab diesem Rückstand ist der genaue Wert einer Annahme ohne Belang. */
+        private const val CLEARLY_WORSE = 20f
     }
 }

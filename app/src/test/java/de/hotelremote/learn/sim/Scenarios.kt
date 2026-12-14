@@ -104,9 +104,9 @@ object Simulation {
             camera.press(Telegrams.distance(564, lead, 8, sent, 108.0.coerceAtLeast(sent.size * 2.3 + 20), 1 + random.nextInt(2), scale))
             val result = decoder.state.result
             if (result is LearnResult.Decoded) {
-                val sentBytes = sent.take(32).chunked(8).map { it.foldIndexed(0) { i, sum, bit -> sum or (bit shl i) } }
                 // Bei vertauschten Tasten ist nur ein Code falsch, den keine von beiden sendet.
-                val right = trap == Trap.MIXED_KEYS && (result.code.bytes == sentBytes || result.code == code)
+                val read = result.code.bytes.flatMap { Telegrams.lsb(it, 8) }
+                val right = trap == Trap.MIXED_KEYS && (read == bits || read == other) && result.code.protocol.family == family
                 return Outcome(n, right, "$trap $seed: $code ($bits), bekannt $known -> ${result.code}")
             }
         }

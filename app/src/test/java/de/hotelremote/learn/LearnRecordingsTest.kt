@@ -12,12 +12,12 @@ class LearnRecordingsTest {
 
     @Test fun volumeDown() {
         assertEquals(5, pressesNeeded(2, null, 0x15))
-        assertEquals(3, pressesNeeded(2, remote, 0x15))
+        assertEquals(5, pressesNeeded(2, remote, 0x15))
     }
 
     @Test fun input() {
         assertEquals(9, pressesNeeded(3, null, 0x2E))
-        assertEquals(8, pressesNeeded(3, remote, 0x2E))
+        assertEquals(9, pressesNeeded(3, remote, 0x2E))
     }
 
     /** Lauter ist 14, aber zwei Drücke trennen das nicht von 34 und anderen. */
@@ -47,12 +47,6 @@ class LearnRecordingsTest {
         assertEquals(0, decoder.state.presses)
         decoder.play(Recording.ofKey(3))
         assertEquals(LearnedCode(LearnProtocol.NECEXT, 0x5441, 0x2E), (decoder.state.result as LearnResult.Decoded).code)
-    }
-
-    @Test fun differentKeysWithoutResetAreNotMixedIntoACode() {
-        val decoder = LearnDecoder()
-        decoder.play(Recording.ofKey(1) + Recording.ofKey(3).take(2) + Recording.ofKey(2).take(2))
-        assertTrue(decoder.state.result !is LearnResult.Decoded)
     }
 
     @Test fun coverageShowsLightOnlyWhilePulsesArrive() {

@@ -81,12 +81,16 @@ internal class KeySearch(private val known: KnownRemote?, private val rowTime: R
         pending = false
         best = found.maxByOrNull { it.score }
         candidate = decide()
-        if (!rowTime.settled && (candidate != null || presses.size >= MIN_CHECK)) {
-            check = RowTimeCheck(presses, clock)
+        if (!rowTime.settled && (candidate != null || poorlyExplained())) {
+            check = RowTimeCheck(presses, clock, rowTime.factor)
         } else {
             conclude(candidate)
         }
     }
+
+    /** Stimmt die Zeilenzeit, erklärt ein gemeinsamer Code fast alles, auch wenn er noch nicht eindeutig ist. */
+    private fun poorlyExplained(): Boolean =
+        presses.size >= MIN_CHECK && (best?.score ?: 0f) < presses.sumOf { it.maximum.toDouble() } * WELL_EXPLAINED
 
     private fun finish(done: RowTimeCheck) {
         check = null
@@ -171,6 +175,7 @@ internal class KeySearch(private val known: KnownRemote?, private val rowTime: R
         /** Takt und Fehler der Zeilenzeit zusammen. */
         private const val MAX_FRAME_CLOCK_ERROR = 0.065
         private const val MIN_CHECK = 4
+        private const val WELL_EXPLAINED = 0.94
         private const val FACTOR_STEP = 0.003
         private const val MIN_ROW_TIME_LEAD = 2f
         private const val MIN_OTHER_ROW_TIME_LEAD = 10f
