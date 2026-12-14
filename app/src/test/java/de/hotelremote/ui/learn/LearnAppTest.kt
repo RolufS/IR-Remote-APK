@@ -1,6 +1,7 @@
 package de.hotelremote.ui.learn
 
 import android.Manifest
+import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.pm.PackageManager
@@ -116,6 +117,8 @@ class LearnAppTest {
         shadowOf(app.packageManager).setShouldShowRequestPermissionRationale(Manifest.permission.CAMERA, askAgain)
         onActivity {
             val request = shadowOf(it).lastRequestedPermission
+            // Sonst hält die Activity die Frage für unbeantwortet und lehnt die nächste sofort ab.
+            Activity::class.java.getDeclaredField("mHasCurrentPermissionsRequest").apply { isAccessible = true }.setBoolean(it, false)
             assertEquals(listOf(Manifest.permission.CAMERA), request.requestedPermissions.toList())
             val result = if (allow) PackageManager.PERMISSION_GRANTED else PackageManager.PERMISSION_DENIED
             it.onRequestPermissionsResult(request.requestCode, request.requestedPermissions, intArrayOf(result))

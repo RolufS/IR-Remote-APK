@@ -105,7 +105,7 @@ fun LearnScreen(
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
     // Taste, deren Ersetzen noch bestätigt werden muss.
     var replace by rememberSaveable { mutableStateOf<String?>(null) }
-    val pick = { key: String ->
+    val choose = { key: String ->
         if (key in progress.existing || key in progress.learned) replace = key else actions.onStep { pick(key) }
     }
     BackHandler {
@@ -118,7 +118,7 @@ fun LearnScreen(
     WizardFrame(irAvailable) {
         when (val step = progress.step) {
             LearnStep.Intro -> Intro(session, camera, actions)
-            is LearnStep.Pick -> Pick(progress, pick, actions)
+            is LearnStep.Pick -> Pick(progress, choose, actions)
             is LearnStep.Listen -> Listen(step.key, session, live, camera, actions)
             is LearnStep.Learned -> Learned(step.key, progress, actions)
             is LearnStep.Duplicate -> Duplicate(step, actions)

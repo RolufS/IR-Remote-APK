@@ -43,13 +43,16 @@ class Camera2LineCameraTest {
     /** Werte der Frontkamera des Redmi Note 13 Pro. */
     private fun front(change: (CameraCharacteristics) -> Unit = {}): CameraCharacteristics {
         val c = ShadowCameraCharacteristics.newCameraCharacteristics()
-        c[CameraCharacteristics.LENS_FACING] = CameraMetadata.LENS_FACING_FRONT
-        c[CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES] = intArrayOf(CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR)
-        c[CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE] = Range(72_000L, 294_903_000L)
-        c[CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE] = Range(50, 801)
-        c[CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE] = Rect(0, 0, 2304, 1728)
-        c[CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP] = sizes(Size(2304, 1728), Size(1920, 1440), Size(1920, 1080), Size(640, 480))
         change(c)
+        fun <T> default(key: CameraCharacteristics.Key<T>, value: Any) {
+            if (c.get(key) == null) c[key] = value
+        }
+        default(CameraCharacteristics.LENS_FACING, CameraMetadata.LENS_FACING_FRONT)
+        default(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES, intArrayOf(CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR))
+        default(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE, Range(72_000L, 294_903_000L))
+        default(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE, Range(50, 801))
+        default(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE, Rect(0, 0, 2304, 1728))
+        default(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP, sizes(Size(2304, 1728), Size(1920, 1440), Size(1920, 1080), Size(640, 480)))
         return c
     }
 
