@@ -54,6 +54,27 @@ internal class FramePairing<I : Any, R : Any>(private val onPair: (timestampNs: 
 }
 
 /**
+ * Ob das Gerät die Auslesezeit nennt. Die Liste der Kamera-Angaben ist darin nicht verlässlich, darum zählen nur echte
+ * Aufnahmen: Erst wenn [FRAMES] davon (rund 2 s) keinen Wert haben, gilt das Gerät als ungeeignet.
+ */
+internal class SkewCheck {
+    private var missing = 0
+    private var seen = false
+
+    val unsupported get() = !seen && missing >= FRAMES
+
+    fun add(skewNs: Long?) {
+        if (isValid(skewNs)) seen = true else if (!seen) missing++
+    }
+
+    companion object {
+        const val FRAMES = 60
+
+        fun isValid(skewNs: Long?) = skewNs != null && skewNs > 0
+    }
+}
+
+/**
  * Zeit zwischen zwei Bildzeilen; schon 3 % Fehler machen die Codes unlesbar. [skewNs] gilt für alle [activeRows] Zeilen
  * von SENSOR_INFO_ACTIVE_ARRAY_SIZE. Das Bild zeigt davon den Ausschnitt [cropWidth] × [cropHeight] (Sensorzeilen) und
  * schneidet, wenn es breiter ist als dieser, oben und unten noch etwas ab; das Ergebnis ist auf [imageHeight] skaliert.

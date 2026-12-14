@@ -423,4 +423,7 @@
     <string name="learn_discard_confirm">Angelernte Tasten verwerfen? Sie sind noch nicht gespeichert.</string>
     <string name="learn_continue">Weiter anlernen</string>
     <string name="learn_code_label">kopiert</string>
+    <string name="learn_duplicate_loses">„%1$s“ verliert dann dieses Signal.</string>
+    <string name="learn_replaces">In „%1$s“ gibt es dieses Gerät schon. Es wird ersetzt.</string>
+    <string name="learn_replace_fewer">Das vorhandene Gerät in „%1$s“ hat %2$d Tasten, angelernt sind nur %3$d. Beim Ersetzen fallen die bisherigen Tasten weg. Beim Hinzufügen bleiben sie, und die angelernten kommen dazu.</string>
 </resources>

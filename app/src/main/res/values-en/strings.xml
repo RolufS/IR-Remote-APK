@@ -423,4 +423,7 @@
     <string name="learn_discard_confirm">Discard the learned keys? They haven’t been saved yet.</string>
     <string name="learn_continue">Keep learning</string>
     <string name="learn_code_label">copied</string>
+    <string name="learn_duplicate_loses">“%1$s” will then lose this signal.</string>
+    <string name="learn_replaces">“%1$s” already has this device. It will be replaced.</string>
+    <string name="learn_replace_fewer">The existing device in “%1$s” has %2$d keys, but only %3$d have been learned. Replacing removes the previous keys. Adding keeps them and puts the learned keys in as well.</string>
 </resources>

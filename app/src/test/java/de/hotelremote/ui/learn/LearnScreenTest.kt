@@ -30,6 +30,7 @@ import de.hotelremote.ui.LearnSession
 import de.hotelremote.ui.Screen
 import de.hotelremote.ui.theme.HotelRemoteTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,11 +57,11 @@ class LearnScreenTest {
         live = LearnLive(machine.state.request)
     }
 
-    private fun show(roomTitle: String? = null) = rule.setContent {
+    private fun show(roomTitle: String? = null, replacedKeys: Int = 0) = rule.setContent {
         HotelRemoteTheme {
             LearnScreen(
-                session, live, CameraAccess(granted = true), irAvailable = true, roomTitle = roomTitle,
-                actions = LearnActions(::step, { step { start() } }, {}, {}, {}, { n, b, l -> saved += listOf(n, b, l) }, { closed++ }),
+                session, live, CameraAccess(granted = true), irAvailable = true, roomTitle = roomTitle, replacedKeys = replacedKeys,
+                actions = LearnActions(::step, { step { start() } }, {}, {}, {}, { n, b, l, add -> saved += listOf(n, b, l, add.toString()) }, { closed++ }, {}),
             )
         }
     }
@@ -132,7 +133,7 @@ class LearnScreenTest {
         rule.onNodeWithTag("learn_brand").performTextInput("Aconatic")
         rule.onNodeWithTag("wizard_name").performScrollTo().performTextInput("Zimmer 5")
         tap("learn_save")
-        assertEquals(listOf(listOf(null, "TV", "kopiert"), listOf("Zimmer 5", "Aconatic", "kopiert")), saved)
+        assertEquals(listOf(listOf(null, "TV", "kopiert", "false"), listOf("Zimmer 5", "Aconatic", "kopiert", "false")), saved)
         tap("learn_forget_VOL_DOWN")
         rule.onNodeWithTag("learn_list").assertIsDisplayed()
     }
@@ -146,6 +147,35 @@ class LearnScreenTest {
         show(roomTitle = "Zimmer 7")
         rule.onNodeWithTag("wizard_adding_to").performScrollTo().assertTextContains("Zimmer 7", substring = true)
         rule.onNodeWithTag("wizard_name").assertDoesNotExist()
+    }
+
+    /** Ein Gerät mit mehr Tasten ersetzt niemand versehentlich. */
+    @Test fun replacingADeviceWithMoreKeysAsks() {
+        step {
+            start()
+            decoded(state.request, code(0x15))
+            finish()
+        }
+        show(roomTitle = "Zimmer 7", replacedKeys = 40)
+        rule.onNodeWithTag("wizard_adding_to").assertDoesNotExist()
+        rule.onNodeWithTag("learn_replaces").performScrollTo().assertIsDisplayed()
+        tap("learn_save")
+        assertTrue(saved.isEmpty())
+        rule.onNodeWithText("40", substring = true).assertIsDisplayed()
+        rule.onNodeWithTag("learn_save_add").performClick()
+        rule.onNodeWithTag("learn_save_replace").performClick()
+        assertEquals(listOf("true", "false"), saved.map { it.last() })
+    }
+
+    @Test fun duplicateQuestionSaysWhatHappens() {
+        step {
+            start()
+            decoded(state.request, code(0x15))
+            next()
+            decoded(state.request, code(0x15))
+        }
+        show()
+        rule.onNodeWithTag("learn_duplicate").assertTextContains("„Leiser“ verliert dann dieses Signal.", substring = true)
     }
 
     @Test fun ownKeyFromTheList() {

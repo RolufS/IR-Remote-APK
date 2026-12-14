@@ -423,4 +423,7 @@
     <string name="learn_discard_confirm">Abandonner les touches apprises\u00A0? Elles ne sont pas encore enregistrées.</string>
     <string name="learn_continue">Continuer l’apprentissage</string>
     <string name="learn_code_label">copiée</string>
+    <string name="learn_duplicate_loses">«\u00A0%1$s\u00A0» perdra alors ce signal.</string>
+    <string name="learn_replaces">«\u00A0%1$s\u00A0» contient déjà cet appareil. Il sera remplacé.</string>
+    <string name="learn_replace_fewer">L’appareil existant dans «\u00A0%1$s\u00A0» a %2$d touches, mais seulement %3$d ont été apprises. Remplacer supprime les touches précédentes. Ajouter les conserve et y joint les touches apprises.</string>
 </resources>

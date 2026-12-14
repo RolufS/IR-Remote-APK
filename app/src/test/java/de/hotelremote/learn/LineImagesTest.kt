@@ -2,6 +2,8 @@ package de.hotelremote.learn
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.ByteBuffer
 
@@ -43,6 +45,20 @@ class LineImagesTest {
         for (t in 1L..1000) pairing.image(t, "x")
         for (t in 1L..1000) pairing.result(t, "y")
         assertEquals(12, pairs)
+    }
+
+    /** Ungeeignet erst nach rund 2 s ohne gültigen Wert; ein einziger gültiger genügt, auch ein später. */
+    @Test fun skewIsJudgedByRealFrames() {
+        val never = SkewCheck()
+        repeat(SkewCheck.FRAMES - 1) { never.add(if (it % 2 == 0) null else 0L) }
+        assertFalse(never.unsupported)
+        never.add(null)
+        assertTrue(never.unsupported)
+        val late = SkewCheck()
+        repeat(SkewCheck.FRAMES - 1) { late.add(null) }
+        late.add(15_000_000L)
+        repeat(1000) { late.add(null) }
+        assertFalse(late.unsupported)
     }
 
     /** Redmi Note 13 Pro: 4:3-Sensor mit 2304 × 1728, Bild 1920 × 1440, also nur skaliert. */

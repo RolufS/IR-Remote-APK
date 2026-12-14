@@ -423,4 +423,7 @@
     <string name="learn_discard_confirm">هل تريد تجاهل الأزرار التي تم تعلّمها؟ لم تُحفظ بعد.</string>
     <string name="learn_continue">متابعة التعلّم</string>
     <string name="learn_code_label">منسوخ</string>
+    <string name="learn_duplicate_loses">سيفقد «%1$s» هذه الإشارة حينها.</string>
+    <string name="learn_replaces">هذا الجهاز موجود بالفعل في «%1$s». سيتم استبداله.</string>
+    <string name="learn_replace_fewer">يحتوي الجهاز الموجود في «%1$s» على أزرار عددها %2$d، بينما عدد الأزرار التي تم تعلّمها %3$d فقط. الاستبدال يزيل الأزرار السابقة، أما الإضافة فتُبقيها وتضيف إليها الأزرار الجديدة.</string>
 </resources>

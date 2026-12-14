@@ -423,4 +423,7 @@
     <string name="learn_discard_confirm">Descartar as teclas aprendidas? Elas ainda não foram salvas.</string>
     <string name="learn_continue">Continuar aprendendo</string>
     <string name="learn_code_label">copiado</string>
+    <string name="learn_duplicate_loses">Nesse caso, “%1$s” perde este sinal.</string>
+    <string name="learn_replaces">“%1$s” já tem este dispositivo. Ele será substituído.</string>
+    <string name="learn_replace_fewer">O dispositivo que já existe em “%1$s” tem %2$d teclas, mas só %3$d foram aprendidas. Substituir remove as teclas anteriores. Adicionar mantém essas teclas e inclui as aprendidas.</string>
 </resources>

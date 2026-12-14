@@ -423,4 +423,7 @@
     <string name="learn_discard_confirm">要放弃已学习的按键吗？它们尚未保存。</string>
     <string name="learn_continue">继续学习</string>
     <string name="learn_code_label">已复制</string>
+    <string name="learn_duplicate_loses">“%1$s”将失去此信号。</string>
+    <string name="learn_replaces">“%1$s”中已有此设备，它将被替换。</string>
+    <string name="learn_replace_fewer">“%1$s”中的现有设备有 %2$d 个按键，而已学习的只有 %3$d 个。选择替换会移除原有按键；选择添加则保留原有按键，并加入已学习的按键。</string>
 </resources>

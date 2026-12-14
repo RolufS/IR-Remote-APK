@@ -19,6 +19,7 @@ import de.hotelremote.data.CodeRepository
 import de.hotelremote.data.RemoteStore
 import de.hotelremote.ir.SignalSender
 import de.hotelremote.learn.Camera2LineCamera
+import de.hotelremote.learn.LearnDraftStore
 import de.hotelremote.learn.LearnResult
 import de.hotelremote.learn.LearnScanner
 import de.hotelremote.learn.LineCamera
@@ -91,6 +92,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), KeyHandler, SleepT
             CodeRepository(CodeDatabase.open(app, name = name), CodeRepository.KEY_DEVICE_SIBLING_KEYS)
         },
         learnSupported = learnCamera::isSupported,
+        learnDrafts = LearnDraftStore(app.getSharedPreferences(LearnDraftStore.PREFS, Context.MODE_PRIVATE)),
     )
 
     /** Liest im Lernmodus die Fernbedienung über die Kamera; offen nur, solange der Lernbildschirm sichtbar ist. */

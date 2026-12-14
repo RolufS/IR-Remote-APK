@@ -423,4 +423,7 @@
     <string name="learn_discard_confirm">Отменить запомненные кнопки? Они ещё не сохранены.</string>
     <string name="learn_continue">Продолжить обучение</string>
     <string name="learn_code_label">скопирован</string>
+    <string name="learn_duplicate_loses">Тогда кнопка «%1$s» потеряет этот сигнал.</string>
+    <string name="learn_replaces">В «%1$s» уже есть такое устройство. Оно будет заменено.</string>
+    <string name="learn_replace_fewer">У имеющегося устройства в «%1$s» кнопок: %2$d, а запомнено только: %3$d. При замене прежние кнопки удалятся. При добавлении они останутся, и к ним добавятся запомненные.</string>
 </resources>

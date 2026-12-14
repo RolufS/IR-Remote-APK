@@ -215,6 +215,7 @@ fun App(vm: AppViewModel, onExit: () -> Unit) {
                     scanner = vm.learnScanner,
                     irAvailable = state.irAvailable,
                     roomTitle = room?.title,
+                    replacedKeys = if (learn.roomId == null) room?.keysOf(learn.device.page)?.size ?: 0 else 0,
                     actions = c,
                 )
             }

@@ -32,7 +32,14 @@ import de.hotelremote.ui.LearnSession
  * eine Taste wartet oder gerade erkannt wurde.
  */
 @Composable
-fun LearnRoute(session: LearnSession, scanner: LearnScanner, irAvailable: Boolean, roomTitle: String?, actions: AppController) {
+fun LearnRoute(
+    session: LearnSession,
+    scanner: LearnScanner,
+    irAvailable: Boolean,
+    roomTitle: String?,
+    replacedKeys: Int,
+    actions: AppController,
+) {
     val context = LocalContext.current
     val activity = LocalActivity.current
     val live by scanner.live.collectAsStateWithLifecycle()
@@ -63,6 +70,7 @@ fun LearnRoute(session: LearnSession, scanner: LearnScanner, irAvailable: Boolea
         camera = CameraAccess(granted = granted, denied = denied && !granted, permanent = permanent),
         irAvailable = irAvailable,
         roomTitle = roomTitle,
+        replacedKeys = replacedKeys,
         actions = LearnActions(
             onStep = { actions.learn(it) },
             onStart = {
@@ -73,6 +81,7 @@ fun LearnRoute(session: LearnSession, scanner: LearnScanner, irAvailable: Boolea
             onTest = actions::testLearned,
             onSave = actions::saveLearned,
             onClose = actions::closeLearn,
+            onBrand = actions::setLearnBrand,
         ),
     )
 }

@@ -2,6 +2,7 @@ package de.hotelremote.learn
 
 import android.content.Context
 import android.graphics.ImageFormat
+import android.graphics.Rect
 import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
@@ -25,8 +26,10 @@ internal class CameraSetup(
     val exposureNs: Long,
     val sensitivity: Int,
     val frameDurationNs: Long,
-    /** Sensorzeilen, für die der Rolling-Shutter-Skew gilt. */
-    val activeRows: Int,
+    /** Aktiver Bereich des Sensors; für seine Zeilen gilt der Rolling-Shutter-Skew. */
+    val active: Rect,
+    /** Derselbe vor der Objektivkorrektur, falls angegeben. */
+    val preCorrection: Rect?,
     /** Koordinaten, in denen der Ausschnitt (SCALER_CROP_REGION) angegeben wird. */
     val cropSpace: Size,
     /** Objektivkorrektur lässt sich abschalten; sie würde die Zeilen verbiegen. */
@@ -34,12 +37,11 @@ internal class CameraSetup(
     val fixedFocus: Boolean,
 )
 
-/** Wählt Bildgröße und Werte; null, wenn sich die Kamera nicht eignet. [reportsSkew]: nennt je Bild die Auslesezeit. */
-internal fun cameraSetup(id: String, c: CameraCharacteristics, reportsSkew: (CameraCharacteristics) -> Boolean): CameraSetup? {
+/** Wählt Bildgröße und Werte; null, wenn sich die Kamera nicht eignet. */
+internal fun cameraSetup(id: String, c: CameraCharacteristics): CameraSetup? {
     if (c[CameraCharacteristics.LENS_FACING] != CameraMetadata.LENS_FACING_FRONT) return null
     val capabilities = c[CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES] ?: return null
     if (CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR !in capabilities) return null
-    if (!reportsSkew(c)) return null
     val exposures = c[CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE] ?: return null
     if (exposures.lower > MAX_EXPOSURE_NS) return null
     val sensitivities = c[CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE] ?: return null
@@ -47,7 +49,8 @@ internal fun cameraSetup(id: String, c: CameraCharacteristics, reportsSkew: (Cam
     // Ohne Objektivkorrektur gilt der Ausschnitt im Bereich vor der Korrektur, sonst im aktiven Bereich.
     val correctable = Build.VERSION.SDK_INT >= 28 &&
         c[CameraCharacteristics.DISTORTION_CORRECTION_AVAILABLE_MODES]?.contains(CameraMetadata.DISTORTION_CORRECTION_MODE_OFF) == true
-    val full = c[CameraCharacteristics.SENSOR_INFO_PRE_CORRECTION_ACTIVE_ARRAY_SIZE].takeIf { correctable } ?: active
+    val preCorrection = c[CameraCharacteristics.SENSOR_INFO_PRE_CORRECTION_ACTIVE_ARRAY_SIZE]
+    val full = preCorrection.takeIf { correctable } ?: active
     val map = c[CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP] ?: return null
     val fast = map.getOutputSizes(ImageFormat.YUV_420_888).orEmpty()
         .filter { it.width >= it.height && map.getOutputMinFrameDuration(ImageFormat.YUV_420_888, it) <= MAX_FRAME_NS }
@@ -58,11 +61,36 @@ internal fun cameraSetup(id: String, c: CameraCharacteristics, reportsSkew: (Cam
         exposureNs = exposures.clamp(EXPOSURE_NS),
         sensitivity = sensitivities.clamp(c[CameraCharacteristics.SENSOR_MAX_ANALOG_SENSITIVITY] ?: DEFAULT_SENSITIVITY),
         frameDurationNs = maxOf(map.getOutputMinFrameDuration(ImageFormat.YUV_420_888, size), FRAME_NS),
-        activeRows = active.height(),
+        active = active,
+        preCorrection = preCorrection,
         cropSpace = Size(full.width(), full.height()),
         correctable = correctable,
         fixedFocus = (c[CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE] ?: 0f) <= 0f,
     )
+}
+
+/** Ein Wert der Aufnahme-Anforderung. */
+internal class RequestValue<T : Any>(val key: CaptureRequest.Key<T>, val value: T) {
+    fun applyTo(request: CaptureRequest.Builder) = request.set(key, value)
+}
+
+/** Feste, kurze Belichtung und alles aus, was Zeilen verändert oder vermischt. */
+internal fun lineRequest(setup: CameraSetup): List<RequestValue<*>> = buildList {
+    add(RequestValue(CaptureRequest.CONTROL_MODE, CameraMetadata.CONTROL_MODE_AUTO))
+    add(RequestValue(CaptureRequest.CONTROL_AE_MODE, CameraMetadata.CONTROL_AE_MODE_OFF))
+    add(RequestValue(CaptureRequest.SENSOR_EXPOSURE_TIME, setup.exposureNs))
+    add(RequestValue(CaptureRequest.SENSOR_SENSITIVITY, setup.sensitivity))
+    add(RequestValue(CaptureRequest.SENSOR_FRAME_DURATION, setup.frameDurationNs))
+    if (!setup.fixedFocus) {
+        add(RequestValue(CaptureRequest.CONTROL_AF_MODE, CameraMetadata.CONTROL_AF_MODE_OFF))
+        add(RequestValue(CaptureRequest.LENS_FOCUS_DISTANCE, 0f))
+    }
+    add(RequestValue(CaptureRequest.NOISE_REDUCTION_MODE, CameraMetadata.NOISE_REDUCTION_MODE_OFF))
+    add(RequestValue(CaptureRequest.EDGE_MODE, CameraMetadata.EDGE_MODE_OFF))
+    add(RequestValue(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_OFF))
+    if (setup.correctable && Build.VERSION.SDK_INT >= 28) {
+        add(RequestValue(CaptureRequest.DISTORTION_CORRECTION_MODE, CameraMetadata.DISTORTION_CORRECTION_MODE_OFF))
+    }
 }
 
 /** Am liebsten 4:3 (zeigt den ganzen Sensor) mit höchstens 1500 Zeilen, sonst die meisten Zeilen darunter. */
@@ -84,9 +112,7 @@ private const val GOOD_ROWS = 960
 private const val MAX_ROWS = 1500
 
 /** [LineCamera] über Camera2. Jede Sitzung hat einen eigenen Thread, der mit ihr endet. */
-class Camera2LineCamera internal constructor(context: Context, private val reportsSkew: (CameraCharacteristics) -> Boolean) : LineCamera {
-    constructor(context: Context) : this(context, { CaptureResult.SENSOR_ROLLING_SHUTTER_SKEW in it.availableCaptureResultKeys })
-
+class Camera2LineCamera(context: Context) : LineCamera {
     private val manager = context.applicationContext.getSystemService(CameraManager::class.java)
     private var session: Session? = null
     private var last: Thread? = null
@@ -94,7 +120,7 @@ class Camera2LineCamera internal constructor(context: Context, private val repor
     override fun isSupported(): Boolean = findSetup() != null
 
     private fun findSetup(): CameraSetup? = try {
-        manager?.cameraIdList.orEmpty().firstNotNullOfOrNull { cameraSetup(it, manager!!.getCameraCharacteristics(it), reportsSkew) }
+        manager?.cameraIdList.orEmpty().firstNotNullOfOrNull { cameraSetup(it, manager!!.getCameraCharacteristics(it)) }
     } catch (e: CameraAccessException) {
         Log.w(TAG, "Kameras nicht lesbar", e)
         null
@@ -130,6 +156,7 @@ class Camera2LineCamera internal constructor(context: Context, private val repor
         private var opening = false
         private var ended = false
         private var received = false
+        private val skewCheck = SkewCheck()
         private var device: CameraDevice? = null
         private var reader: ImageReader? = null
 
@@ -211,21 +238,7 @@ class Camera2LineCamera internal constructor(context: Context, private val repor
             }, handler)
             val request = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
                 addTarget(images.surface)
-                set(CaptureRequest.CONTROL_MODE, CameraMetadata.CONTROL_MODE_AUTO)
-                set(CaptureRequest.CONTROL_AE_MODE, CameraMetadata.CONTROL_AE_MODE_OFF)
-                set(CaptureRequest.SENSOR_EXPOSURE_TIME, setup.exposureNs)
-                set(CaptureRequest.SENSOR_SENSITIVITY, setup.sensitivity)
-                set(CaptureRequest.SENSOR_FRAME_DURATION, setup.frameDurationNs)
-                if (!setup.fixedFocus) {
-                    set(CaptureRequest.CONTROL_AF_MODE, CameraMetadata.CONTROL_AF_MODE_OFF)
-                    set(CaptureRequest.LENS_FOCUS_DISTANCE, 0f)
-                }
-                set(CaptureRequest.NOISE_REDUCTION_MODE, CameraMetadata.NOISE_REDUCTION_MODE_OFF)
-                set(CaptureRequest.EDGE_MODE, CameraMetadata.EDGE_MODE_OFF)
-                set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_OFF)
-                if (setup.correctable && Build.VERSION.SDK_INT >= 28) {
-                    set(CaptureRequest.DISTORTION_CORRECTION_MODE, CameraMetadata.DISTORTION_CORRECTION_MODE_OFF)
-                }
+                lineRequest(setup).forEach { it.applyTo(this) }
             }.build()
             camera.createCaptureSession(
                 listOf(images.surface),
@@ -241,8 +254,15 @@ class Camera2LineCamera internal constructor(context: Context, private val repor
                                         request: CaptureRequest,
                                         result: TotalCaptureResult,
                                     ) {
+                                        if (ended) return
+                                        val skew = result[CaptureResult.SENSOR_ROLLING_SHUTTER_SKEW]
+                                        skewCheck.add(skew)
+                                        if (skewCheck.unsupported) {
+                                            Log.i(TAG, "Kamera ${setup.id}: keine Auslesezeit in ${SkewCheck.FRAMES} Bildern")
+                                            return fail(CameraProblem.UNSUPPORTED)
+                                        }
                                         val time = result[CaptureResult.SENSOR_TIMESTAMP]?.takeIf { it > 0 } ?: return
-                                        if (!ended) pairing.result(time, result)
+                                        if (SkewCheck.isValid(skew)) pairing.result(time, result)
                                     }
                                 },
                                 handler,
@@ -264,15 +284,21 @@ class Camera2LineCamera internal constructor(context: Context, private val repor
             if (exposure != null && exposure > 2 * setup.exposureNs) return
             val skew = result[CaptureResult.SENSOR_ROLLING_SHUTTER_SKEW]?.takeIf { it > 0 } ?: return
             val crop = result[CaptureResult.SCALER_CROP_REGION]?.takeIf { !it.isEmpty }
-            received = true
-            listener.onRows(
-                time,
-                rowTimeNs(
-                    skew, setup.activeRows, crop?.width() ?: setup.cropSpace.width, crop?.height() ?: setup.cropSpace.height,
-                    setup.size.width, setup.size.height,
-                ),
-                rows,
+            val rowTime = rowTimeNs(
+                skew, setup.active.height(), crop?.width() ?: setup.cropSpace.width, crop?.height() ?: setup.cropSpace.height,
+                setup.size.width, setup.size.height,
             )
+            if (!received) {
+                received = true
+                // Einmal je Öffnen, auch in der Release-Version: zur Fehlersuche auf Handys, die wir nicht haben.
+                Log.i(
+                    TAG,
+                    "Kamera ${setup.id}: Bild ${setup.size}, ${rows.size} Zeilen, Zeilenzeit $rowTime ns, Skew $skew ns, " +
+                        "Ausschnitt $crop, aktiv ${setup.active}, vor Korrektur ${setup.preCorrection}, " +
+                        "Belichtung $exposure ns, ISO ${result[CaptureResult.SENSOR_SENSITIVITY]}",
+                )
+            }
+            listener.onRows(time, rowTime, rows)
         }
 
         /** Kamera-Aufrufe scheitern, wenn sie gerade getrennt oder geschlossen wurde. */
@@ -317,7 +343,7 @@ class Camera2LineCamera internal constructor(context: Context, private val repor
     }
 
     private companion object {
-        const val TAG = "LineCamera"
+        const val TAG = "LearnCamera"
         const val MAX_IMAGES = 4
         const val FIRST_FRAME_TIMEOUT_MS = 5_000L
         const val CLOSE_TIMEOUT_MS = 2_000L

@@ -84,6 +84,12 @@ class LearnMachine(page: RoomPage, private val existing: Map<String, IrSignal> =
         if (existing.isEmpty() && first != null) listen(first) else go(LearnStep.Pick())
     }
 
+    /** Setzt mit früher angelernten, noch nicht gespeicherten Tasten beim Speichern wieder auf. */
+    fun restore(learned: Map<String, LearnedCode>, known: KnownRemote?) {
+        if (learned.isEmpty()) return
+        state = state.copy(keys = (state.keys + learned.keys).distinct(), learned = learned, known = known, step = LearnStep.Save)
+    }
+
     fun openList() {
         go(LearnStep.Pick(returnTo = currentKey()))
     }

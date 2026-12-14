@@ -81,8 +81,9 @@ class LearnActions(
     val onSettings: () -> Unit,
     val onRetry: () -> Unit,
     val onTest: () -> Unit,
-    val onSave: (name: String?, brand: String, codeLabel: String) -> Unit,
+    val onSave: (name: String?, brand: String, codeLabel: String, addToExisting: Boolean) -> Unit,
     val onClose: () -> Unit,
+    val onBrand: (String) -> Unit,
 )
 
 /** Darunter ist meist nur ein Teil des Bildes hell; dann dauert es viel länger. */
@@ -91,7 +92,10 @@ private const val LOW_COVERAGE = 40
 /** So viele Drücke ohne Ergebnis: Da stimmt etwas mit Papier, Haltung oder Licht nicht. */
 private const val MANY_PRESSES = 12
 
-/** Lernmodus; [roomTitle] ist der vorhandene Raum, in den gespeichert wird (null = neuer Raum). */
+/**
+ * Lernmodus; [roomTitle] ist der vorhandene Raum, in den gespeichert wird (null = neuer Raum). [replacedKeys]: so viele
+ * Tasten hat dort das Gerät, das ein neu angelerntes ersetzen würde (0 = keins).
+ */
 @Composable
 fun LearnScreen(
     session: LearnSession,
@@ -100,6 +104,7 @@ fun LearnScreen(
     irAvailable: Boolean,
     roomTitle: String?,
     actions: LearnActions,
+    replacedKeys: Int = 0,
 ) {
     val progress = session.progress
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
@@ -121,8 +126,8 @@ fun LearnScreen(
             is LearnStep.Pick -> Pick(progress, choose, actions)
             is LearnStep.Listen -> Listen(step.key, session, live, camera, actions)
             is LearnStep.Learned -> Learned(step.key, progress, actions)
-            is LearnStep.Duplicate -> Duplicate(step, actions)
-            LearnStep.Save -> Save(session, roomTitle, actions)
+            is LearnStep.Duplicate -> Duplicate(step, progress, actions)
+            LearnStep.Save -> Save(session, roomTitle, replacedKeys, actions)
         }
     }
     replace?.let { key ->
@@ -340,7 +345,7 @@ private val CameraProblem.text: Int
     }
 
 @Composable
-private fun Learned(key: String, progress: LearnProgress, actions: LearnActions) = Page {
+private fun Learned(key: String, progress: LearnProgress, actions: LearnActions) = Page(bottom = true) {
     Box(Modifier.fillMaxWidth().testTag("learn_learned").semantics { liveRegion = LiveRegionMode.Polite }) {
         Title("✔ " + stringResource(R.string.learn_learned, keyText(key)))
     }
@@ -354,8 +359,11 @@ private fun Learned(key: String, progress: LearnProgress, actions: LearnActions)
 }
 
 @Composable
-private fun Duplicate(step: LearnStep.Duplicate, actions: LearnActions) = Page {
-    Notice(stringResource(R.string.learn_duplicate, keyText(step.other), keyText(step.key)), "learn_duplicate")
+private fun Duplicate(step: LearnStep.Duplicate, progress: LearnProgress, actions: LearnActions) = Page(bottom = true) {
+    val question = stringResource(R.string.learn_duplicate, keyText(step.other), keyText(step.key))
+    // Nur in dieser Sitzung gelernte Tasten geben ihr Signal ab; gespeicherte bleiben, wie sie sind.
+    val loses = if (step.other in progress.learned) "\n\n" + stringResource(R.string.learn_duplicate_loses, keyText(step.other)) else ""
+    Notice(question + loses, "learn_duplicate")
     Action(stringResource(R.string.learn_again), "learn_again", YesBrush) { actions.onStep { again() } }
     Action(stringResource(R.string.learn_duplicate_use, keyText(step.key)), "learn_duplicate_use") { actions.onStep { useDuplicate() } }
     Action(stringResource(R.string.learn_skip), "learn_skip") { actions.onStep { skip() } }
@@ -419,8 +427,9 @@ private fun KeyRow(key: String, progress: LearnProgress, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Save(session: LearnSession, roomTitle: String?, actions: LearnActions) = Page {
+private fun Save(session: LearnSession, roomTitle: String?, replacedKeys: Int, actions: LearnActions) = Page {
     var brand by rememberSaveable { mutableStateOf(session.brand) }
+    var askReplace by rememberSaveable { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf("") }
     val learned = session.progress.learned
     val deviceName = stringResource(session.device.page.nameRes)
@@ -440,13 +449,41 @@ private fun Save(session: LearnSession, roomTitle: String?, actions: LearnAction
     if (session.roomId == null) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Label(stringResource(R.string.wiz_field_brand))
-            OutlinedTextField(brand, { brand = it }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("learn_brand"))
+            OutlinedTextField(
+                brand,
+                {
+                    brand = it
+                    actions.onBrand(it)
+                },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().testTag("learn_brand"),
+            )
             if (roomTitle == null) NameField(name) { name = it }
         }
     }
-    if (roomTitle != null) Box(Modifier.fillMaxWidth()) { AddingTo(roomTitle) }
+    val save = { add: Boolean -> actions.onSave(name.ifBlank { null }, brand.ifBlank { deviceName }, label, add) }
+    if (roomTitle != null) {
+        Box(Modifier.fillMaxWidth()) {
+            if (replacedKeys > 0) Sub(stringResource(R.string.learn_replaces, roomTitle), Modifier.testTag("learn_replaces")) else AddingTo(roomTitle)
+        }
+    }
     Action(stringResource(R.string.list_save), "learn_save", YesBrush) {
-        actions.onSave(name.ifBlank { null }, brand.ifBlank { deviceName }, label)
+        if (replacedKeys > learned.size) askReplace = true else save(false)
     }
     Action(stringResource(R.string.learn_more_keys), "learn_choose") { actions.onStep { openList() } }
+    if (askReplace) {
+        AlertDialog(
+            onDismissRequest = { askReplace = false },
+            text = { Text(stringResource(R.string.learn_replace_fewer, roomTitle.orEmpty(), replacedKeys, learned.size)) },
+            confirmButton = {
+                TextButton(onClick = { save(true) }, modifier = Modifier.testTag("learn_save_add")) { Text(stringResource(R.string.device_add)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { save(false) }, modifier = Modifier.testTag("learn_save_replace")) {
+                    Text(stringResource(R.string.device_replace))
+                }
+                TextButton(onClick = { askReplace = false }) { Text(stringResource(R.string.list_cancel)) }
+            },
+        )
+    }
 }
