@@ -60,9 +60,13 @@ class CameraSimulator(seed: Long, private val config: CameraConfig, private val 
     }
 
     /** Ein Tastendruck mit zufälliger Lage zum Bildtakt, danach eine Pause. */
-    fun press(train: PulseTrain, pauseMs: Double = between(250.0, 700.0)) {
+    fun press(
+        train: PulseTrain,
+        pauseMs: Double = between(250.0, 700.0),
+        brightness: ClosedFloatingPointRange<Double> = config.amplitude,
+    ) {
         val start = nowMs + random.nextDouble() * config.frameMs
-        val amplitude = between(config.amplitude.start, config.amplitude.endInclusive)
+        val amplitude = between(brightness.start, brightness.endInclusive)
         val center = between(0.2, 0.8)
         val width = between(config.spot.start, config.spot.endInclusive)
         while (nowMs < start + train.endMs + 1) render(train, start, amplitude * between(0.9, 1.1), width, center)
