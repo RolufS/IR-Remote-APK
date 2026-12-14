@@ -38,6 +38,12 @@ class RemoteKeysTest {
     }
 
     @Test
+    fun hdmiKeysWithoutInputRowAreExtraKeys() {
+        assertEquals(listOf("HDMI2", "X:Sleep"), extraKeys(setOf("X:Sleep", "HDMI2", "POWER")))
+        assertEquals(emptyList<String>(), extraKeys(setOf("HDMI1", "HDMI2")))
+    }
+
+    @Test
     fun inputRowOnlyWithHdmi1() {
         assertFalse(showInputRow(setOf("HDMI2")))
         assertTrue(showInputRow(setOf("HDMI1")))

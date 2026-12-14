@@ -59,7 +59,8 @@ Dashboard). Antworten stehen in `listing-de.md` → „Formulare in der Play Con
 | Werbung | Keine Werbung |
 | Einstufung des Inhalts | Fragebogen: Kategorie „Dienstprogramm …“, alle Fragen Nein |
 | Zielgruppe und Inhalte | 18 Jahre und älter; spricht Kinder nicht an |
-| Datensicherheit | Ab 1.8.0 (INTERNET nur für die optionale Außentemperatur): wahrscheinlich „Daten erhoben: ja“ – Standort → ungefährer Standort (selbst gewählter Ort an Open-Meteo), optional, App-Funktionen, verschlüsselt (HTTPS), beim Entwickler nichts gespeichert; „geteilt“ wahrscheinlich nein (Dienstleister). Vorschlag, bitte mit den aktuellen Hilfetexten selbst prüfen – Details in `listing-de.md` → „Datensicherheit“ |
+| Datensicherheit | Ab 1.8.0 (INTERNET nur für die optionale Außentemperatur): wahrscheinlich „Daten erhoben: ja“ – Standort → ungefährer Standort (selbst gewählter Ort an Open-Meteo), optional, App-Funktionen, verschlüsselt (HTTPS), beim Entwickler nichts gespeichert; „geteilt“ wahrscheinlich nein (Dienstleister). Vorschlag, bitte mit den aktuellen Hilfetexten selbst prüfen – Details in `listing-de.md` → „Datensicherheit“. Ab 1.10.0 zusätzlich CAMERA: „Fotos und Videos“ bleibt „nicht erhoben“ – die Kamera läuft nur im Lernmodus, Bilder werden nur auf dem Gerät ausgewertet, weder gespeichert noch übertragen |
+| Vertrauliche Berechtigung Kamera, falls nach dem Zweck gefragt | „Nur im Lernmodus: Die Frontkamera liest das Infrarotlicht einer Original-Fernbedienung, um deren Tasten zu kopieren. Keine Bilder werden gespeichert oder übertragen.“ Englisch: “Learning mode only: the front camera reads the infrared light of an original remote to copy its keys. No pictures are stored or transmitted.” |
 | Werbe-ID | Wird nicht verwendet |
 | Regierungs-App, Finanzfunktionen, Gesundheit, Nachrichten-App | Nein / keine |
 | Exakte Alarme („Alarme und Erinnerungen“), falls angezeigt | Begründung aus `listing-de.md` → „Berechtigungen“ (Sleep-Timer) |

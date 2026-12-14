@@ -18,6 +18,10 @@ import de.hotelremote.data.CodeDatabase
 import de.hotelremote.data.CodeRepository
 import de.hotelremote.data.RemoteStore
 import de.hotelremote.ir.SignalSender
+import de.hotelremote.learn.Camera2LineCamera
+import de.hotelremote.learn.LearnResult
+import de.hotelremote.learn.LearnScanner
+import de.hotelremote.learn.LineCamera
 import de.hotelremote.quick.LockStyle
 import de.hotelremote.quick.QuickButton
 import de.hotelremote.quick.QuickControls
@@ -68,6 +72,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app), KeyHandler, SleepT
         io = Dispatchers.IO,
     )
 
+    private val learnCamera: LineCamera = cameraFactory(app)
+
     val controller: AppController = AppController(
         store = remoteStore,
         openCatalog = { CodeRepository(CodeDatabase.open(app)) },
@@ -84,7 +90,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app), KeyHandler, SleepT
             val name = if (kind == DeviceKind.FAN) CodeDatabase.FAN else CodeDatabase.BOX
             CodeRepository(CodeDatabase.open(app, name = name), CodeRepository.KEY_DEVICE_SIBLING_KEYS)
         },
+        learnSupported = learnCamera::isSupported,
     )
+
+    /** Liest im Lernmodus die Fernbedienung über die Kamera; offen nur, solange der Lernbildschirm sichtbar ist. */
+    val learnScanner = LearnScanner(learnCamera)
 
     private val timerScheduler = SleepTimerGraph.scheduler(app)
     private val timerStore = SleepTimerGraph.store(app)
@@ -161,6 +171,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app), KeyHandler, SleepT
     }
 
     init {
+        // Lernmodus: gewünschte Taste an die Kamera, erkannte Taste zurück an den Ablauf.
+        viewModelScope.launch {
+            controller.state.map { it.learn?.progress }.filterNotNull().distinctUntilChanged()
+                .collect { learnScanner.listen(it.request, it.known) }
+        }
+        viewModelScope.launch {
+            learnScanner.live.collect { live ->
+                (live.state.result as? LearnResult.Decoded)?.let { controller.learn { decoded(live.request, it.code) } }
+            }
+        }
         // Von der Klima-Automatik gesendete Zustände (auch aus dem Receiver im selben Prozess) anzeigen.
         viewModelScope.launch {
             acAutoScheduler.state
@@ -173,7 +193,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app), KeyHandler, SleepT
         viewModelScope.launch {
             controller.state
                 .filter { !it.loading }
-                .map { it.current?.id to it.current?.title }
+                // Angelernte Tasten ändern nur die Tasten, nicht den Titel.
+                .map { s -> s.current?.let { Triple(it.id, it.title, it.devices.flatMap { d -> it.keysOf(d).keys }) } }
                 .distinctUntilChanged()
                 .collect { refreshQuickControls() }
         }
@@ -253,6 +274,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app), KeyHandler, SleepT
     }
 
     override fun onCleared() {
+        learnScanner.close()
         controller.close()
+    }
+
+    companion object {
+        /** Testanschluss: Kamera des Lernmodus. */
+        var cameraFactory: (Application) -> LineCamera = { Camera2LineCamera(it) }
     }
 }

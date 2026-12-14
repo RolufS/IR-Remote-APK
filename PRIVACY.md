@@ -1,14 +1,15 @@
 # Datenschutzerklärung – Fernbedienung
 
-Stand: 27. November 2026 · App: „Fernbedienung“ (Paket `de.hotelremote`)
+Stand: 14. Dezember 2026 · App: „Fernbedienung“ (Paket `de.hotelremote`)
 
 ## Kurz gesagt
 
 Der Entwickler erhebt keine Daten, und die App gibt nichts an ihn weiter. Ins Internet
 geht sie nur, wenn du die optionale Außentemperatur einschaltest (Standard aus):
 dann gehen der gesuchte Ortsname (mit der App-Sprache) bzw. die Koordinaten des
-gewählten Orts an Open-Meteo. Keine Konten, keine Werbung,
-kein Tracking.
+gewählten Orts an Open-Meteo. Die Kamera nutzt sie nur, wenn du im Lernmodus eine
+Original-Fernbedienung kopierst; Bilder werden dabei weder gespeichert noch
+übertragen. Keine Konten, keine Werbung, kein Tracking.
 
 ## Im Einzelnen
 
@@ -36,12 +37,21 @@ kein Tracking.
   bedingt die IP-Adresse der Anfrage; zur Verarbeitung dort siehe die
   Datenschutzerklärung von Open-Meteo (https://open-meteo.com/en/terms). Beim
   Entwickler kommen keine Daten an. Ausschalten beendet alle Abrufe.
+- **Kamera nur im Lernmodus (optional, ab Version 1.10.0).** Im Lernmodus
+  („Original-Fernbedienung kopieren“, „Tasten anlernen“) liest die Frontkamera das
+  Infrarotlicht deiner Fernbedienung. Die App fragt erst dort nach der
+  Kamera-Berechtigung und öffnet die Kamera nur, solange der Lernbildschirm im
+  Vordergrund ist. Aus jedem Bild bleibt nur die mittlere Helligkeit je Bildzeile,
+  und auch die nur im Arbeitsspeicher, bis die Taste erkannt ist. Es werden keine
+  Fotos oder Videos aufgenommen, gespeichert oder übertragen. Dauerhaft gespeichert
+  wird nur der erkannte Tastencode, lokal bei deinen Fernbedienungen. Ohne
+  Kamera-Berechtigung funktioniert alles andere wie gewohnt.
 - Die Code-Datenbanken für Fernseher, Receiver, Klimaanlagen und Ventilatoren sind in der App enthalten.
 - **Keine Werbung, keine Analyse.** Die App enthält keine Werbung und keine
   Bibliotheken für Analyse, Tracking oder Absturzberichte.
 - **Keine Weitergabe.** Außer dem oben beschriebenen, von dir eingeschalteten
   Wetterabruf werden keine Daten an Dritte weitergegeben.
-- **Gespeicherte Fernbedienungen** (Marke, Code, optionaler Name wie
+- **Gespeicherte Fernbedienungen** (Marke, Code, angelernte Tasten, optionaler Name wie
   „Zimmer 412“, Automationen, Klimaanlage mit zuletzt gesendetem Zustand und
   Einstellungen der Klima-Automatik), ein laufender Sleep-Timer bzw. eine laufende
   Klima-Automatik sowie der gewählte Wetter-Ort mit dem letzten Temperaturwert
@@ -57,6 +67,8 @@ kein Tracking.
     Fernseher, Receiver, Klimaanlage oder Ventilator zu senden.
   - „Internetzugriff“ (`android.permission.INTERNET`) – nur für die optionale
     Außentemperatur (siehe oben); ohne Einschalten unbenutzt.
+  - „Kamera“ (`android.permission.CAMERA`) – nur für den Lernmodus (siehe oben);
+    ohne ihn unbenutzt und nie abgefragt.
   - „Wecker und Erinnerungen“ (`android.permission.SCHEDULE_EXACT_ALARM`),
     damit der Sleep-Timer pünktlich auslöst.
   - „Benachrichtigungen“ (`android.permission.POST_NOTIFICATIONS`) für die
@@ -83,7 +95,8 @@ https://github.com/RolufS/IR-Remote-APK/issues
 
 The developer collects no data, and the app sends nothing to the developer. It only goes online if you turn on the optional
 outdoor temperature (off by default): then the place name you search for (with the app language) or the coordinates
-of the chosen place are sent to Open-Meteo. No accounts, no ads, no tracking.
+of the chosen place are sent to Open-Meteo. It uses the camera only when you copy an original remote in learning mode;
+no pictures are stored or transmitted. No accounts, no ads, no tracking.
 
 - **No collection by the developer.** The app collects no personal or other data for the developer and sends
   nothing to them. Only if you turn on the outdoor temperature, Open-Meteo receives the place name you type when
@@ -98,17 +111,23 @@ of the chosen place are sent to Open-Meteo. No accounts, no ads, no tracking.
   runs). There is no location permission, no account, no identifier and no advertising ID. As with any web server,
   Open-Meteo technically sees the IP address of the request; see Open-Meteo's terms and privacy policy
   (https://open-meteo.com/en/terms). Nothing reaches the developer. Turning it off ends all requests.
+- **Camera only in learning mode (optional, since version 1.10.0).** In learning mode ("Copy the original remote",
+  "Learn keys") the front camera reads the infrared light of your remote. The app asks for the camera permission only
+  there and opens the camera only while the learning screen is in the foreground. All it keeps of each frame is the
+  mean brightness per image row, and that only in memory until the key is recognized. No photos or videos are taken,
+  stored or transmitted. The only thing saved permanently is the recognized key code, locally with your remotes.
+  Without the camera permission everything else works as usual.
 - The code databases for TVs, set-top boxes, air conditioners and fans are bundled with the app.
 - **No ads, no analytics.** No advertising and no analytics, tracking or crash-reporting libraries.
 - **No sharing.** Apart from the weather request described above, which you turn on yourself, no data is shared
   with third parties.
-- **Saved remotes** (brand, code, optional name, automations, air conditioner with its last sent state and
+- **Saved remotes** (brand, code, learned keys, optional name, automations, air conditioner with its last sent state and
   automation settings), a running sleep timer or AC automation and the chosen weather place with the last
   temperature are stored only locally in the app's private storage. They are not backed up or synced and are deleted when the app is uninstalled.
 - **Lock screen.** Optionally (off by default) the remote can be opened over the lock screen.
   It then shows only the name of the last used remote and its keys; nothing can be changed,
   no other data is shown and no data is collected.
-- **Permissions.** "Internet" (`INTERNET`) only for the optional outdoor temperature; all others act on the device
+- **Permissions.** "Internet" (`INTERNET`) only for the optional outdoor temperature and "camera" (`CAMERA`) only for learning mode; all others act on the device
   only: "transmit infrared" (`TRANSMIT_IR`),
   exact alarms for the sleep timer (`SCHEDULE_EXACT_ALARM`), notifications for the time left and the running AC
   automation (`POST_NOTIFICATIONS`), re-scheduling a running sleep timer or AC automation and restoring the lock-screen controls

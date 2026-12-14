@@ -93,6 +93,8 @@ fun WizardScreen(
     device: DeviceKind = DeviceKind.TV,
     /** Receiver und Ventilator: im Bestätigungsschritt einschalten, ohne den Schritt zu wechseln. */
     onTurnOn: () -> Unit = {},
+    /** „Original-Fernbedienung kopieren“ bei der Markenwahl und ohne Treffer; null = nicht angeboten. */
+    onLearn: (() -> Unit)? = null,
 ) {
     val texts = wizardTexts(device)
     // Hinweis vor dem Suchlauf: lokaler Zwischenschritt, kein Zustand des Automaten.
@@ -121,7 +123,7 @@ fun WizardScreen(
                 })
             } else {
                 when (state) {
-                    WizardState.PickBrand -> PickBrand(texts, brands, onPickBrand, onLanguage, onUnknown = {
+                    WizardState.PickBrand -> PickBrand(texts, brands, onPickBrand, onLanguage, onLearn, onUnknown = {
                         introResumeAt = null
                         intro = true
                     })
@@ -148,6 +150,7 @@ fun WizardScreen(
                             introResumeAt = at
                             intro = true
                         },
+                        onLearn = onLearn,
                     )
                 }
             }
@@ -379,6 +382,7 @@ private fun PickBrand(
     brands: List<Brand>,
     onPick: (Long) -> Unit,
     onLanguage: (() -> Unit)?,
+    onLearn: (() -> Unit)?,
     onUnknown: () -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -408,6 +412,7 @@ private fun PickBrand(
             }
         }
         WizardButton(stringResource(R.string.wiz_unknown_brand), onUnknown, Modifier.fillMaxWidth(), brush = SourceBrush)
+        if (onLearn != null) LearnButton(onLearn)
         if (onLanguage != null) {
             Text(
                 stringResource(R.string.menu_language),
@@ -640,6 +645,7 @@ private fun NoMatch(
     onOtherBrand: () -> Unit,
     onStartScan: () -> Unit,
     onResume: (Int) -> Unit,
+    onLearn: (() -> Unit)?,
 ) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
         Title(stringResource(R.string.wiz_nomatch_title))
@@ -648,8 +654,13 @@ private fun NoMatch(
         s.canResumeScanAt?.let { at ->
             WizardButton(stringResource(R.string.wiz_scan_resume), { onResume(at) }, Modifier.fillMaxWidth())
         }
+        if (onLearn != null) LearnButton(onLearn)
     }
 }
+
+@Composable
+private fun LearnButton(onLearn: () -> Unit) =
+    WizardButton(stringResource(R.string.learn_entry), onLearn, Modifier.fillMaxWidth().testTag("wizard_learn"))
 
 @Preview(widthDp = 360, heightDp = 720)
 @Composable

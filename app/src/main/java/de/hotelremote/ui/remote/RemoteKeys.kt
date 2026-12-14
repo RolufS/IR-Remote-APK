@@ -20,9 +20,13 @@ val RECEIVER_EXTRA_KEYS: List<String> = listOf(
     Keys.FAV, Keys.TEXT, Keys.AUDIO, Keys.SUBTITLE,
 )
 
-/** Tasten unter „Weitere Tasten“: beim Receiver zuerst die vorhandenen [RECEIVER_EXTRA_KEYS], dann alle `X:`-Tasten alphabetisch. */
+/**
+ * Tasten unter „Weitere Tasten“: beim Receiver zuerst die vorhandenen [RECEIVER_EXTRA_KEYS], sonst HDMI-Tasten, für die
+ * keine Eingangsleiste erscheint (z. B. nur HDMI 2 angelernt), dann alle `X:`-Tasten alphabetisch.
+ */
 fun extraKeys(keys: Set<String>, receiver: Boolean = false): List<String> =
     RECEIVER_EXTRA_KEYS.filter { receiver && it in keys } +
+        Keys.HDMI.filter { !receiver && !showInputRow(keys) && it in keys } +
         keys.filter(Keys::isExtra).sortedBy { Keys.extraLabel(it).lowercase() }
 
 /** Bindeglied zum Sender: einmal senden oder beim Halten wiederholen (Job abbrechen = Loslassen). */

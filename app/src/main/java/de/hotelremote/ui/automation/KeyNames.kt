@@ -27,6 +27,7 @@ fun keyName(res: Resources, key: String): String {
     if (Keys.isExtra(key)) return Keys.extraLabel(key)
     if (key.startsWith("DIGIT_")) key.removePrefix("DIGIT_").toIntOrNull()?.let { return res.getString(R.string.key_digit, it) }
     Keys.HDMI.indexOf(key).takeIf { it >= 0 }?.let { return res.getString(R.string.key_hdmi, it + 1) }
+    Keys.FAN_ABSOLUTE_SPEEDS.indexOf(key).takeIf { it >= 0 }?.let { return res.getString(R.string.fan_speed_n, it + 1) }
     val id = when (key) {
         Keys.POWER -> R.string.wiz_key_power
         Keys.POWER_ON -> R.string.key_power_on
@@ -65,6 +66,16 @@ fun keyName(res: Resources, key: String): String {
         Keys.TEXT -> R.string.key_text
         Keys.AUDIO -> R.string.key_audio
         Keys.SUBTITLE -> R.string.key_subtitle
+        Keys.FAN_SPEED -> R.string.fan_speed
+        Keys.FAN_SPEED_UP -> return res.getString(R.string.fan_speed) + " +"
+        Keys.FAN_SPEED_DOWN -> return res.getString(R.string.fan_speed) + " −"
+        Keys.FAN_OSC -> R.string.fan_osc
+        Keys.FAN_MODE -> R.string.fan_mode
+        Keys.FAN_TIMER -> R.string.fan_timer
+        Keys.FAN_TIMER_UP -> return res.getString(R.string.fan_timer) + " +"
+        Keys.FAN_TIMER_DOWN -> return res.getString(R.string.fan_timer) + " −"
+        Keys.FAN_SLEEP -> R.string.fan_sleep
+        Keys.FAN_LIGHT -> R.string.fan_light
         else -> return key
     }
     return res.getString(id)

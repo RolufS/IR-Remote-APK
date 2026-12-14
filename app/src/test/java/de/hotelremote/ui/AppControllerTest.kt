@@ -86,6 +86,9 @@ private class FakeStorage(initial: List<SavedRemote> = emptyList()) : RemoteStor
     override fun setFan(id: String, fan: SavedKeyDevice?) = write {
         list.replaceAll { if (it.id == id) it.copy(fan = fan) else it }
     }
+    override fun addKeys(id: String, page: RoomPage, keys: Map<String, IrSignal>) = write {
+        list.replaceAll { if (it.id == id) it.withKeys(page, keys) else it }
+    }
     override fun updateAcState(id: String, state: AcState) = write {
         writes++
         list.replaceAll { if (it.id == id) it.copy(ac = it.ac?.copy(state = state)) else it }

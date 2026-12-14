@@ -54,6 +54,7 @@ import de.hotelremote.ui.automation.RecordingBarState
 import de.hotelremote.ui.automation.keyName
 import de.hotelremote.ui.automation.templateName
 import de.hotelremote.ui.language.AppLanguages
+import de.hotelremote.ui.learn.LearnRoute
 import de.hotelremote.ui.language.LanguageScreen
 import de.hotelremote.ui.quick.QuickControlsScreen
 import de.hotelremote.ui.remote.ExtraKeysScreen
@@ -137,10 +138,11 @@ fun App(vm: AppViewModel, onExit: () -> Unit) {
         snackbar.showSnackbar(text)
         c.clearMessage()
     }
-    // Während eine Automation läuft, bleibt der Bildschirm an.
+    // Während eine Automation läuft und beim Anlernen (beide Hände an der Fernbedienung) bleibt der Bildschirm an.
     val view = LocalView.current
-    DisposableEffect(progress != null) {
-        view.keepScreenOn = progress != null
+    val keepScreenOn = progress != null || state.screen == Screen.Learn
+    DisposableEffect(keepScreenOn) {
+        view.keepScreenOn = keepScreenOn
         onDispose { view.keepScreenOn = false }
     }
     BackHandler(
@@ -204,7 +206,18 @@ fun App(vm: AppViewModel, onExit: () -> Unit) {
                 addingTo = addingTo,
                 device = state.wizardDevice,
                 onTurnOn = c::turnOnDevice,
+                onLearn = c::learnNewDevice,
             )
+            state.screen == Screen.Learn -> state.learn?.let { learn ->
+                val room = state.remotes.firstOrNull { it.id == (learn.roomId ?: state.wizardRoom) } ?: current.takeIf { learn.roomId != null }
+                LearnRoute(
+                    session = learn,
+                    scanner = vm.learnScanner,
+                    irAvailable = state.irAvailable,
+                    roomTitle = room?.title,
+                    actions = c,
+                )
+            }
             state.screen == Screen.RemoteList -> RemoteListScreen(
                 remotes = state.remotes,
                 currentId = current?.id,
@@ -311,6 +324,7 @@ fun App(vm: AppViewModel, onExit: () -> Unit) {
                         RemoteMenu.QUICK_CONTROLS -> c.show(Screen.QuickControls)
                         RemoteMenu.WIZARD -> c.openWizard()
                         RemoteMenu.DEVICES -> devicesFor = current.id
+                        RemoteMenu.LEARN -> c.learnKeys(current.shownPage)
                         RemoteMenu.LANGUAGE -> c.openLanguage()
                         RemoteMenu.ABOUT -> c.show(Screen.About)
                     }
