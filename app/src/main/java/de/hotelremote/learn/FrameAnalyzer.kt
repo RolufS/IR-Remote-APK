@@ -42,12 +42,17 @@ internal class FrameLines(
         good > 0 && good >= marks.size - 2
     }
 
+    /** Mehr wechselnde Flanken, als Vorspann und Wiederholungscode von NEC in ein Bild bringen. */
+    val hasManyPulses: Boolean
+        get() = edgeRow.size >= MANY_EDGES && (1 until edgeRow.size).all { edgeRising[it] != edgeRising[it - 1] }
+
     fun mean(from: Int, to: Int): Float = (sum[to] - sum[from]) / (to - from)
 
     private companion object {
         const val MARK_TOLERANCE = 0.15
         const val GRID_TOLERANCE = 0.17
         const val MAX_STEPS = 5.3
+        const val MANY_EDGES = 5
     }
 }
 

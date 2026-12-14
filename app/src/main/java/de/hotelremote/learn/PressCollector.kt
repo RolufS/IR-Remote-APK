@@ -1,24 +1,30 @@
 package de.hotelremote.learn
 
+/** Eine Gruppe von Bildern mit Impulsen: [telegram], falls NEC-artige Marken darin sind, sonst nur der Hinweis [foreign]. */
+internal class Burst(val telegram: List<FrameLines>?, val foreign: Boolean)
+
 /** Fasst Bilder mit Impulsen zu Tastendrücken zusammen. */
 internal class PressCollector {
     private val before = ArrayDeque<FrameLines>()
     private var open: ArrayList<FrameLines>? = null
+    private var foreign = false
     private var lastPulseMs = 0.0
 
     fun reset() {
         before.clear()
         open = null
+        foreign = false
     }
 
-    /** Liefert die Bilder eines Drucks, sobald danach lange genug nichts mehr kam. */
-    fun add(frame: FrameLines): List<FrameLines>? {
-        var done: List<FrameLines>? = null
-        val current = open
-        if (current != null && frame.timeMs - lastPulseMs > QUIET_MS) {
-            done = current
+    /** Liefert einen Druck, sobald danach lange genug nichts mehr kam. */
+    fun add(frame: FrameLines): Burst? {
+        var done: Burst? = null
+        if (frame.timeMs - lastPulseMs > QUIET_MS && (open != null || foreign)) {
+            done = Burst(open, foreign)
             open = null
+            foreign = false
         }
+        if (frame.hasManyPulses) foreign = true
         val collecting = open
         if (collecting != null) {
             if (collecting.size < MAX_FRAMES) collecting += frame

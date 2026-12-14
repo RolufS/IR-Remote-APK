@@ -29,6 +29,8 @@ internal class Press private constructor(
     val clockSquare: Double,
 ) {
     val maximum: Float = evidence.maximum
+    /** Takt der Fernbedienung, nur aus diesem Druck. */
+    val clock: Double get() = clockProduct / clockSquare
     private var scale = 0.0
     private val placements = HashMap<LearnFamily, List<Placement>>()
 
@@ -140,13 +142,13 @@ internal class Press private constructor(
         const val MAX_SLOT = 64
         private const val GAP_MS = 8 * HALF_BIT_MS
         private const val MAX_REPEATS = 4
-        private const val MIN_PERIOD_MS = 100.0
-        private const val MAX_PERIOD_MS = 125.0
+        private const val MIN_PERIOD_MS = 92.0
+        private const val MAX_PERIOD_MS = 140.0
         private const val PERIOD_STEP_MS = 0.2
 
         /** Ab hier kann nur noch eine Wiederholung kommen: Das längste Telegramm mit Komplement endet nach 64 ms. */
-        private const val TAIL_FROM_MS = 88.0
-        private const val SECOND_TO_MS = 190.0
+        private const val TAIL_FROM_MS = 76.0
+        private const val SECOND_TO_MS = 205.0
         private const val SCALE_STEP = 0.001
         private const val PLACEMENT_SLACK = 12f
         private const val REPEAT_SLACK = 30f

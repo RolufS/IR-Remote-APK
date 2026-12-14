@@ -3,7 +3,7 @@
 Eingabe je Aufnahme: .csv (erste Zeile JSON-Kopf, dann Zeitstempel,Skew,Belichtung,ISO,Bilddauer) und .bin (je Bild
 int64 BE Zeitstempel in ns und h Zeilen x 16 Spalten int16 BE, Mittelwert * 128).
 
-Ausgabe je Aufnahme: <name>.rows.gz, alles Big Endian:
+Ausgabe je Aufnahme: keyN_i.rows.gz (N aus dem Dateinamen v2_keyN_..., i laufend), alles Big Endian:
   int32 Zeilen, int32 Bilder, int32 Skew in ns, int16[Zeilen] Grundprofil in 1/64 Graustufen,
   dann je Bild int64 Zeit in ns ab dem ersten Bild der Aufnahme und int8[Zeilen] Abweichung vom Grundprofil in 1/64,
   oder, wenn sie nicht in int8 passt: Zeit mit gesetztem hoechsten Bit und int16[Zeilen].
@@ -47,7 +47,7 @@ def pulse_frames(rows: np.ndarray) -> np.ndarray:
     return np.flatnonzero([np.count_nonzero(np.diff(h.astype(int)) == 1) >= 2 for h in hits])
 
 
-def convert(path: Path, out: Path, keep_all: bool) -> int:
+def convert(path: Path, target: Path, keep_all: bool) -> int:
     skew, ts, rows = load(path)
     keep = np.zeros(len(ts), dtype=bool)
     for i in pulse_frames(rows):
@@ -67,7 +67,6 @@ def convert(path: Path, out: Path, keep_all: bool) -> int:
             data += struct.pack(">q", int(t)) + d.astype(np.int8).tobytes()
         else:
             data += struct.pack(">Q", int(t) | 1 << 63) + d.astype(">i2").tobytes()
-    target = out / f"{path.stem}.rows.gz"
     with open(target, "wb") as f, gzip.GzipFile("", "wb", 9, f, mtime=0) as z:
         z.write(data)
     print(f"{target.name}: {len(q)} von {len(ts)} Bildern, {target.stat().st_size} Bytes")
@@ -81,7 +80,13 @@ def main() -> None:
     parser.add_argument("--all", action="store_true", help="alle Bilder behalten")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
-    print("Summe", sum(convert(p, args.out, args.all) for p in sorted(args.src.glob("*.bin"))), "Bytes")
+    total = 0
+    count: dict[str, int] = {}
+    for path in sorted(args.src.glob("v2_key*.bin")):
+        key = path.stem.split("_")[1]
+        count[key] = count.get(key, 0) + 1
+        total += convert(path, args.out / f"{key}_{count[key]}.rows.gz", args.all)
+    print("Summe", total, "Bytes")
 
 
 if __name__ == "__main__":

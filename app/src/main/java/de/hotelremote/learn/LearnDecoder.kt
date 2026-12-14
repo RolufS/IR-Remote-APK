@@ -12,38 +12,45 @@ sealed interface LearnResult {
 
 /**
  * @property coverage Anteil der Bildhöhe in Prozent, in dem zuletzt Impulse zu sehen waren
- * @property presses brauchbare Tastendrücke
+ * @property presses brauchbare Tastendrücke seit dem letzten [LearnDecoder.reset]
  */
 data class LearnState(val coverage: Int, val presses: Int, val result: LearnResult)
 
-class LearnDecoder(private val known: KnownRemote? = null) {
+/**
+ * Liest eine Taste einer Infrarot-Fernbedienung aus den Zeilenmitteln einer Rolling-Shutter-Kamera.
+ *
+ * Je Taste mehrmals kurz drücken lassen, alle Bilder in Reihenfolge an [add] geben und [state] abfragen. Nach
+ * [LearnResult.Decoded] bleibt das Ergebnis stehen, bis [reset] die nächste Taste beginnt. Gerechnet wird in [add], und
+ * zwar erst, wenn ein Tastendruck zu Ende ist; [state] kostet nichts. Nicht threadsicher. Der Speicher ist begrenzt: 15
+ * Bilder Hintergrund, 16 Bilder des laufenden Drucks und die Belege der letzten [KeySearch.MAX_PRESSES] Drücke.
+ *
+ * @param known Fernbedienung, deren Adresse eine frühere Taste ergeben hat; dann wird nur noch der Befehl gesucht
+ */
+class LearnDecoder(known: KnownRemote? = null) {
     private val analyzer = FrameAnalyzer()
     private val collector = PressCollector()
-    private val presses = ArrayDeque<Press>()
-    internal var last: List<SearchResult> = emptyList()
-    internal val all get() = presses.toList()
+    private val meter = SignalMeter()
+    private var search = KeySearch(known)
 
-    fun reset() {
-        analyzer.reset(); collector.reset(); presses.clear()
+    var state = LearnState(0, 0, LearnResult.Collecting)
+        private set
+
+    /** Beginnt eine neue Taste. Der Hintergrund bleibt, damit der erste Druck sofort zählt. */
+    fun reset(known: KnownRemote? = null) {
+        collector.reset()
+        search = KeySearch(known)
+        state = LearnState(state.coverage, 0, LearnResult.Collecting)
     }
 
+    /**
+     * @param timestampNs Zeit der ersten Zeile des Bildes
+     * @param rowTimeNs Zeit zwischen zwei Zeilen (Skew / Zeilenzahl)
+     * @param rows mittlere Helligkeit je Zeile; wird nicht behalten
+     */
     fun add(timestampNs: Long, rowTimeNs: Double, rows: FloatArray) {
         val lines = analyzer.analyze(timestampNs, rowTimeNs, rows) ?: return
-        val frames = collector.add(lines) ?: return
-        val press = Press.of(frames) ?: return
-        presses += press
-        solve()
+        val coverage = meter.add(lines)
+        if (state.result !is LearnResult.Decoded) collector.add(lines)?.let { search.add(it) }
+        state = LearnState(coverage, search.usable.size, search.result)
     }
-
-    private fun solve() {
-        val scale = (presses.sumOf { it.clockProduct } / presses.sumOf { it.clockSquare }).coerceIn(.955, 1.045)
-        presses.forEach { it.align(scale) }
-        lastScale = scale
-        val good = presses.filter { it.fit > .7f }
-        if (good.isEmpty()) return
-        last = LearnFamily.entries.filter { known == null || known.family == it }.map { f ->
-            CodeSearch(f, good).let { if (known != null) it.withAddress(known.address) else it.withoutAddress() }
-        }
-    }
-    internal var lastScale = 1.0
 }
