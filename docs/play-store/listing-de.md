@@ -37,36 +37,39 @@ Infrarot-Fernbedienung für TV und Klimaanlage: werbefrei, findet den Code.
 ## Vollständige Beschreibung (max. 4000 Zeichen)
 
 ```
-Fernbedienung macht dein Handy zur Fernbedienung für Fernseher und Klimaanlage – gedacht für Hotelzimmer, Ferienwohnungen und überall, wo die Original-Fernbedienung fehlt oder nicht funktioniert.
+Fernbedienung macht dein Handy zur Fernbedienung für Fernseher und Klimaanlage – für Hotelzimmer, Ferienwohnungen und überall, wo die Original-Fernbedienung fehlt.
 
 SO FUNKTIONIERT ES
-Ein Assistent findet in wenigen Schritten den passenden Code: Marke wählen (zum Beispiel Samsung, LG oder Philips), auf MUTE tippen und angeben, ob der Fernseher reagiert hat. Ist die Marke unbekannt, sendet ein Suchlauf nacheinander Ausschalt-Befehle. Sobald der Fernseher ausgeht, tippst du auf Stopp, und die App prüft die zuletzt gesendeten Codes.
+Ein Assistent findet in wenigen Schritten den passenden Code: Marke wählen (zum Beispiel Samsung, LG oder Philips), auf MUTE tippen und angeben, ob der Fernseher reagiert hat. Ist die Marke unbekannt, sendet ein Suchlauf nacheinander Ausschalt-Befehle. Sobald der Fernseher ausgeht, tippst du auf Stopp.
 
 DIE FERNBEDIENUNG
 • Ein/Aus, Lautstärke, Programm und Stummschaltung
 • Zifferntasten, Menü, Pfeiltasten und OK
 • SOURCE und – wenn der Fernseher es unterstützt – HDMI 1 bis 4 direkt
 • Farbtasten und weitere Tasten des gefundenen Codes
-• Lautstärke und Programm laufen weiter, solange du die Taste hältst
+• Lautstärke und Programm laufen beim Halten weiter
+
+ORIGINAL-FERNBEDIENUNG KOPIEREN
+Kein passender Code? Weißes Papier über die Frontkamera, Fernbedienung darauf, jede Taste mehrmals kurz drücken – die App lernt den Code (gängige Protokolle, geeignete Frontkamera nötig). Kamera nur dafür, keine Bilder gespeichert oder gesendet.
 
 Mehrere Fernbedienungen lassen sich speichern und benennen, etwa „Zimmer 412“. Beim nächsten Start ist die zuletzt benutzte sofort da.
 
 KLIMAANLAGE
-• Eigener Assistent: Marke wählen, die App sendet „Ein · Kühlen · 24 °C“, du sagst, ob die Anlage reagiert hat
+• Eigener Assistent: Marke wählen, testen, fertig
 • Große Soll-Temperatur, −/+, Modus, Lüfter und Swing; Fernseher und Klimaanlage eines Zimmers per Wischen
 • Optional die Außentemperatur, z. B. „Draußen 31 °C · Pattaya“ (Standard aus, Ort per Suche, keine Standortberechtigung)
 • Klima-Automatik: z. B. 5 °C kühler als draußen, aber nicht kälter als 25 °C – prüft alle 30 Minuten und sendet nur, wenn sich das Ziel ändert. Das Handy muss im Raum liegen.
 
 AUTOMATIONEN UND SLEEP-TIMER
 • Automationen: mehrere Tasten nacheinander mit einem Tipp, z. B. Menü → Pfeil runter → OK, mit eigener Wartezeit pro Schritt
-• Aufnehmen statt zusammenklicken: einfach die Tasten wie gewohnt drücken – die App merkt sich Reihenfolge und Pausen
+• Aufnehmen statt zusammenklicken: Tasten wie gewohnt drücken, die App merkt sich Reihenfolge und Pausen
 • Vorlagen für den Sleep-Timer des Fernsehers: per Sleep-Taste oder Menüweg gängiger Marken – ungeprüft, einmal testen und bei Bedarf anpassen
-• Sleep-Timer im Handy: nach 15 bis 120 Minuten (oder eigenem Wert) schaltet das Handy den Fernseher aus oder startet eine Automation – auch wenn die App geschlossen ist. Das Handy muss dafür auf den Fernseher zeigen.
+• Sleep-Timer im Handy: nach 15 bis 120 Minuten (oder eigenem Wert) schaltet das Handy den Fernseher aus oder startet eine Automation – auch bei geschlossener App. Das Handy muss dafür auf den Fernseher zeigen.
 
 SCHNELLSTEUERUNG OHNE APP
 • Kacheln in den Schnelleinstellungen für Ein/Aus, leiser, lauter und Eingang (ab Android 7) – funktionieren auch auf dem Sperrbildschirm
 • Widgets für den Startbildschirm mit 1 bis 6 frei wählbaren Tasten – jede Taste der Fernbedienung oder eine Automation, z. B. ein Lautstärke- und ein HDMI-Widget
-• Auf Wunsch eine stille Benachrichtigung mit frei wählbaren Tasten auf dem Sperrbildschirm – herunterziehen öffnet eine Mini-Fernbedienung mit Steuerkreuz
+• Optional eine stille Benachrichtigung mit frei wählbaren Tasten auf dem Sperrbildschirm – herunterziehen öffnet eine Mini-Fernbedienung mit Steuerkreuz
 • Optional die ganze Fernbedienung über dem Sperrbildschirm, ohne Entsperren (Tippen auf die Benachrichtigung oder Kachel „TV Fernbedienung“) – nur die Tasten, sonst nichts
 
 WERBEFREI, OHNE TRACKING
@@ -120,14 +123,25 @@ lesen.
 - Löschung: Es gibt beim Entwickler nichts zu löschen; „Ausschalten“ bzw.
   Deinstallieren entfernt Ort und letzten Wert vom Gerät. Die Frage nach einer
   Löschmöglichkeit je nach Formular entsprechend beantworten.
-- Alles Übrige (Fernbedienungen, Automationen, Klima-Zustand, Timer) bleibt im
+- **Kamera (ab Version 1.10.0): keine Angabe nötig, „Fotos und Videos“ bleibt
+  „nicht erhoben“.** Die Kamera läuft nur im Lernmodus, die Bilder werden auf dem
+  Gerät im Arbeitsspeicher zu Helligkeitswerten je Zeile verrechnet, weder
+  gespeichert noch übertragen. Google verlangt eine Angabe nur für Daten, die das
+  Gerät verlassen; reine Verarbeitung auf dem Gerät zählt nicht. Bitte vor dem
+  Absenden mit den aktuellen Hilfetexten abgleichen.
+- Alles Übrige (Fernbedienungen, angelernte Tasten, Automationen, Klima-Zustand, Timer) bleibt im
   privaten Speicher der App auf dem Gerät und wird nicht angegeben.
 
-### Berechtigungen (Stand Version 1.7.0)
+### Berechtigungen (Stand Version 1.10.0)
 
 - `TRANSMIT_IR` – Infrarot senden (Fernseher und Klimaanlage).
 - `INTERNET` (ab Version 1.8.0) – nur für die optionale Außentemperatur
   (Open-Meteo); ohne Einschalten keine Verbindung.
+- `CAMERA` (ab Version 1.10.0) – nur für den Lernmodus: Die Frontkamera liest das
+  Infrarotlicht einer Original-Fernbedienung. Abgefragt erst dort, nach einer
+  Erklärung; ohne sie funktioniert alles andere. Es werden keine Bilder gespeichert
+  oder übertragen. Kamera und Frontkamera sind `required="false"`, damit Play keine
+  Geräte ausblendet.
 - `SCHEDULE_EXACT_ALARM` – Sleep-Timer löst pünktlich aus (ab Android 14 nur
   nach Zustimmung des Nutzers; ohne sie ein ungenauer Alarm). Bewusst **kein**
   `USE_EXACT_ALARM`. Die App ist kein Wecker; der genaue Alarm ist eine vom
@@ -265,6 +279,6 @@ Ausführliche Reihenfolge mit Dateien: [console-guide.md](console-guide.md).
 |---|---|---|
 | App-Name | 26 | 30 |
 | Kurzbeschreibung | 74 | 80 |
-| Vollständige Beschreibung | 3896 | 4000 |
+| Vollständige Beschreibung | 3995 | 4000 |
 
 Gezählt als Unicode-Zeichen (Python `len`) des Codeblock-Inhalts, Zeilenumbrüche mitgezählt.

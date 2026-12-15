@@ -81,8 +81,11 @@ import de.hotelremote.ui.automation.RecordingBar
 import de.hotelremote.ui.automation.RecordingBarState
 import de.hotelremote.ui.theme.RemoteColors
 
-/** Einträge im ⋮-Menü; [DEVICES]: Geräte des Raums hinzufügen, ersetzen und entfernen. */
-enum class RemoteMenu { EXTRA_KEYS, AUTOMATIONS, QUICK_CONTROLS, WIZARD, DEVICES, LANGUAGE, ABOUT }
+/**
+ * Einträge im ⋮-Menü; [DEVICES]: Geräte des Raums hinzufügen, ersetzen und entfernen; [LEARN]: Tasten des gezeigten
+ * Geräts von der Original-Fernbedienung kopieren.
+ */
+enum class RemoteMenu { EXTRA_KEYS, AUTOMATIONS, QUICK_CONTROLS, WIZARD, DEVICES, LEARN, LANGUAGE, ABOUT }
 
 private val SideMargin = 12.dp
 private val Gap = 8.dp
@@ -504,9 +507,12 @@ private fun Header(
                     R.string.menu_quick to RemoteMenu.QUICK_CONTROLS,
                     R.string.menu_wizard to RemoteMenu.WIZARD,
                     R.string.menu_devices to RemoteMenu.DEVICES,
+                    R.string.menu_learn to RemoteMenu.LEARN,
                     R.string.menu_language to RemoteMenu.LANGUAGE,
                     R.string.menu_about to RemoteMenu.ABOUT,
-                ).filter { !(recording || locked) || it.second == RemoteMenu.EXTRA_KEYS }.forEach { (label, menu) ->
+                ).filter { !(recording || locked) || it.second == RemoteMenu.EXTRA_KEYS }
+                    // Klimaanlagen senden ihren ganzen Zustand; einzelne Tasten lassen sich nicht kopieren.
+                    .filter { it.second != RemoteMenu.LEARN || remote.shownPage != RoomPage.AC }.forEach { (label, menu) ->
                     DropdownMenuItem(
                         text = { Text(stringResource(label)) },
                         onClick = {

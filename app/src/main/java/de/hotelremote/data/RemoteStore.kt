@@ -48,6 +48,14 @@ data class SavedRemote(
         RoomPage.AC -> emptyMap()
     }
 
+    /** Mit den zusätzlichen bzw. ersetzten Tasten [added] am Gerät [page]; fehlt es, unverändert. */
+    fun withKeys(page: RoomPage, added: Map<String, IrSignal>): SavedRemote = when (page) {
+        RoomPage.TV -> if (hasTv) copy(keys = keys + added) else this
+        RoomPage.BOX -> copy(box = box?.let { it.copy(keys = it.keys + added) })
+        RoomPage.FAN -> copy(fan = fan?.let { it.copy(keys = it.keys + added) })
+        RoomPage.AC -> this
+    }
+
     /** Eigener Name, sonst der Name des ersten Geräts in der Reihenfolge TV, Receiver, Klima, Ventilator. */
     val title: String
         get() = name?.takeIf { it.isNotBlank() } ?: when {
@@ -79,6 +87,9 @@ interface RemoteStorage {
 
     /** Setzt den Ventilator des Raums; null entfernt ihn. */
     fun setFan(id: String, fan: SavedKeyDevice?)
+
+    /** Ergänzt Tasten des Geräts [page] bzw. ersetzt gleichnamige (ohne dieses Gerät oder bei der Klimaanlage: keine Änderung). */
+    fun addKeys(id: String, page: RoomPage, keys: Map<String, IrSignal>)
 
     /** Neuer Zustand der Klimaanlage des Raums (ohne Klimaanlage: keine Änderung). */
     fun updateAcState(id: String, state: AcState)
@@ -123,6 +134,8 @@ class RemoteStore(private val file: File) : RemoteStorage {
     override fun setBox(id: String, box: SavedKeyDevice?) = update(id) { it.copy(box = box) }
 
     override fun setFan(id: String, fan: SavedKeyDevice?) = update(id) { it.copy(fan = fan) }
+
+    override fun addKeys(id: String, page: RoomPage, keys: Map<String, IrSignal>) = update(id) { it.withKeys(page, keys) }
 
     override fun updateAcState(id: String, state: AcState) = update(id) { r -> r.copy(ac = r.ac?.copy(state = state)) }
 

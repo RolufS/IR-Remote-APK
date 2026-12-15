@@ -30,7 +30,7 @@ class SignalSenderTest {
 
     private fun TestScope.sender(tx: IrTransmitter, errors: MutableList<Throwable> = mutableListOf()): SignalSender {
         val d = StandardTestDispatcher(testScheduler)
-        return SignalSender(tx, CoroutineScope(d), d) { errors += it }
+        return SignalSender(tx, CoroutineScope(d), d, testScheduler.timeSource) { errors += it }
     }
 
     @Test fun pressSendsFrame() = runTest {

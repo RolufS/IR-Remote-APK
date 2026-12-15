@@ -41,6 +41,7 @@ internal class ListStorage(private val list: List<SavedRemote>) : RemoteStorage 
     override fun setAc(id: String, ac: SavedAc?) = Unit
     override fun setBox(id: String, box: SavedKeyDevice?) = Unit
     override fun setFan(id: String, fan: SavedKeyDevice?) = Unit
+    override fun addKeys(id: String, page: RoomPage, keys: Map<String, IrSignal>) = Unit
     override fun updateAcState(id: String, state: AcState) = Unit
     override fun setLastPage(id: String, page: RoomPage) = Unit
     override fun setAcAuto(id: String, settings: AcAutoSettings) = Unit

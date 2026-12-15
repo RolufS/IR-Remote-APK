@@ -37,6 +37,9 @@ THE REMOTE
 • Color keys and further keys of the code that was found
 • Volume and channel keep going while you hold the key
 
+COPY THE ORIGINAL REMOTE
+No matching code? Put white paper over the front camera, place the remote on it and briefly press each key several times – the app remembers the code (common protocols, suitable front camera required). The camera is used only for this; no pictures are stored or sent.
+
 Save and name several remotes, such as “Room 412”. Next time, the one you used last is ready right away.
 
 AIR CONDITIONER
@@ -79,6 +82,6 @@ Brand names belong to their owners. The app is not affiliated with the manufactu
 |---|---|---|
 | App name | 20 | 30 |
 | Short description | 74 | 80 |
-| Full description | 3508 | 4000 |
+| Full description | 3802 | 4000 |
 
 Gezählt als Unicode-Zeichen (Python `len`) des Codeblock-Inhalts, Zeilenumbrüche mitgezählt.

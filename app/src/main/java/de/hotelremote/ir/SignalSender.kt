@@ -18,6 +18,7 @@ class SignalSender(
     private val tx: IrTransmitter,
     private val scope: CoroutineScope,
     io: CoroutineDispatcher,
+    private val clock: TimeSource = TimeSource.Monotonic,
     private val onError: (Throwable) -> Unit,
 ) {
     private val serial = io.limitedParallelism(1)
@@ -46,16 +47,16 @@ class SignalSender(
                     onError(error)
                 }
             }
-            var start = TimeSource.Monotonic.markNow()
+            var start = clock.markNow()
             sendOnce(frame)
             if (signal.repeat == null) {
                 delay(HOLD_DELAY_MS)
-                start = TimeSource.Monotonic.markNow()
+                start = clock.markNow()
                 sendOnce(repeat)
             }
             while (true) {
                 delay((signal.periodMs - start.elapsedNow().inWholeMilliseconds).coerceAtLeast(0))
-                start = TimeSource.Monotonic.markNow()
+                start = clock.markNow()
                 sendOnce(repeat)
             }
         }

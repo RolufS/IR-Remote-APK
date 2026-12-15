@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/RolufS/IR-Remote-APK/releases/latest"><img src="https://img.shields.io/badge/Version-1.9.0-2C5199" alt="Version 1.9.0"></a>
+  <a href="https://github.com/RolufS/IR-Remote-APK/releases/latest"><img src="https://img.shields.io/badge/Version-1.10.0-2C5199" alt="Version 1.10.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/Lizenz-MIT-2F9E44" alt="Lizenz: MIT"></a>
   <img src="https://img.shields.io/badge/No%20ads%20%C2%B7%20No%20tracking%20%C2%B7%20Internet%20only%20for%20optional%20weather-CF3B31" alt="No ads · No tracking · Internet only for optional weather">
   <img src="https://img.shields.io/badge/Android-6%2B-3DDC84?logo=android&logoColor=white" alt="Android 6+">
@@ -33,7 +33,8 @@ nicht anfassen – und wer seinen Fire TV Stick mitbringt, muss trotzdem erst au
 HDMI-Eingang umschalten. Die Fernbedienungs-Apps im Play Store sind meist voller Werbung und
 Tracker. Diese App macht nur eins: Sie findet den Code für den Fernseher und sendet ihn per
 Infrarot – ohne Werbung, ohne Datensammeln, ohne Internet (außer für die optionale Außentemperatur). Seit
-Version 1.8.0 bedient sie auch Klimaanlagen, seit 1.9.0 auch Receiver/Set-Top-Boxen und Ventilatoren.
+Version 1.8.0 bedient sie auch Klimaanlagen, seit 1.9.0 auch Receiver/Set-Top-Boxen und Ventilatoren. Seit 1.10.0 kann sie die
+Original-Fernbedienung mit der Frontkamera kopieren, wenn es für ein Gerät keinen Code gibt.
 
 ## Funktionen
 
@@ -41,6 +42,14 @@ Version 1.8.0 bedient sie auch Klimaanlagen, seit 1.9.0 auch Receiver/Set-Top-Bo
 - Assistent: Marke wählen, MUTE antippen, „Ja“ oder „Nein“ – fertig. Danach Bestätigungstest und Eingangs-Test.
 - Marke unbekannt? Ein Suchlauf sendet nacheinander Ausschalt-Befehle, bis der Fernseher ausgeht.
 - HDMI 1–4 direkt, wenn der Fernseher es kann – ideal für Fire TV Stick, Chromecast & Co.
+
+**📷 Original-Fernbedienung kopieren (Lernmodus)**
+- Kein Code gefunden, aber die Original-Fernbedienung ist da? Weißes Papier über die Frontkamera legen, Fernbedienung
+  daraufsetzen, jede Taste 5- bis 10-mal kurz drücken – die App erkennt den Code von selbst.
+- Für Fernseher, Receiver und Ventilatoren; auch um einzelne Tasten einer gefundenen Fernbedienung zu ergänzen oder zu
+  ersetzen (⋮ → „Tasten anlernen“).
+- Versteht die verbreiteten Protokolle NEC und Samsung; braucht eine Frontkamera mit einstellbarer Belichtung.
+- Die Kamera ist nur im Lernmodus an; Bilder werden weder gespeichert noch übertragen.
 
 **📱 Bedienen**
 - Vollbild-Fernbedienung mit Ziffern, Steuerkreuz, Farbtasten und HDMI-Reihe.
@@ -120,7 +129,7 @@ genaue Aussehen hängt vom Hersteller ab.</sub>
 2. Auf dem Handy öffnen und die Installation aus unbekannten Quellen für den Browser bzw. Dateimanager erlauben.
 3. Beim ersten Start die Sprache wählen – danach führt der Assistent zur passenden Fernbedienung.
 
-Per USB: `adb install -r Fernbedienung-1.9.0.apk`
+Per USB: `adb install -r Fernbedienung-1.10.0.apk`
 
 **Xiaomi / Redmi / POCO (MIUI, HyperOS):** Für `adb install` in den Entwickleroptionen „Installation über USB“
 einschalten. Damit der Sleep-Timer auch bei geschlossener App zuverlässig auslöst, in den App-Infos unter
@@ -131,7 +140,8 @@ einschalten. Damit der Sleep-Timer auch bei geschlossener App zuverlässig ausl�
 Die App erhebt keine Daten und enthält weder Werbung noch Tracking. Gespeicherte Fernbedienungen liegen nur auf
 dem Gerät. Die Internet-Berechtigung (ab 1.8.0) dient nur der optionalen Außentemperatur: Erst wenn du sie
 einschaltest, sendet die App den gesuchten Ortsnamen bzw. die Koordinaten des gewählten Orts an Open-Meteo;
-ausgeschaltet baut sie keine Verbindung auf. Details: [PRIVACY.md](PRIVACY.md) (zugleich die Datenschutzerklärung für
+ausgeschaltet baut sie keine Verbindung auf. Die Kamera (ab 1.10.0) nutzt sie nur im Lernmodus und fragt erst dort
+danach; Bilder werden weder gespeichert noch übertragen. Details: [PRIVACY.md](PRIVACY.md) (zugleich die Datenschutzerklärung für
 den Play Store).
 
 ## Bedienung im Detail
@@ -302,12 +312,12 @@ Widget-Info
 ```
 ./gradlew :app:assembleRelease
 mkdir -p dist
-cp app/build/outputs/apk/release/app-release.apk dist/Fernbedienung-1.9.0.apk
+cp app/build/outputs/apk/release/app-release.apk dist/Fernbedienung-1.10.0.apk
 ```
 
 Gradle legt `app/build/outputs/apk/release/app-release.apk` an; die Kopie unter
-`dist/Fernbedienung-1.9.0.apk` ist die Datei zum Installieren (`dist/` steht nicht
-im Repo). Installieren per USB: `adb install -r dist/Fernbedienung-1.9.0.apk`.
+`dist/Fernbedienung-1.10.0.apk` ist die Datei zum Installieren (`dist/` steht nicht
+im Repo). Installieren per USB: `adb install -r dist/Fernbedienung-1.10.0.apk`.
 
 Zum Signieren stehen
 in `~/.gradle/gradle.properties` (außerhalb des Repos) vier Properties:
@@ -328,7 +338,7 @@ Schlüssel signiert wie das APK (Properties wie oben):
 ```
 ./gradlew :app:bundleRelease
 mkdir -p dist
-cp app/build/outputs/bundle/release/app-release.aab dist/Fernbedienung-1.9.0.aab
+cp app/build/outputs/bundle/release/app-release.aab dist/Fernbedienung-1.10.0.aab
 ```
 
 Play App Signing: Beim ersten Upload fragt die Play Console nach dem
@@ -469,7 +479,9 @@ Settings tiles, a home-screen widget with freely assignable buttons and an expan
 (optionally opening the full remote over the lock screen) work without opening the app. Air conditioners
 have their own wizard and screen (swipe between TV and AC in a room); optionally the app shows the outdoor
 temperature (off by default; only the chosen place is sent to Open-Meteo.com, weather data CC BY 4.0) and an AC
-automation keeps the room e.g. 5 °C cooler than outside, but not colder than 25 °C. The app is available in 11
+automation keeps the room e.g. 5 °C cooler than outside, but not colder than 25 °C. Since 1.10.0 the app can also copy
+the original remote with the front camera if no code fits (learning mode; the camera is used only there, and no
+pictures are stored or sent). The app is available in 11
 languages and needs Android 6+ and a phone with an IR emitter (e.g. many Xiaomi, Redmi and POCO models); on Google
 Play it is offered only to such phones.
 

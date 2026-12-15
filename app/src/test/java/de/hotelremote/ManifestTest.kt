@@ -21,8 +21,8 @@ class ManifestTest {
         assertEquals("true", ir.getAttributeNS(android, "required"))
     }
 
-    /** Keine neuen Berechtigungen außer INTERNET (nur für die optionale Außentemperatur, Standard aus). */
-    @Test fun onlyInternetAdded() {
+    /** Neu sind nur INTERNET (optionale Außentemperatur, Standard aus) und CAMERA (nur Lernmodus). */
+    @Test fun onlyInternetAndCameraAdded() {
         assertEquals(
             setOf(
                 "android.permission.TRANSMIT_IR",
@@ -31,9 +31,16 @@ class ManifestTest {
                 "android.permission.RECEIVE_BOOT_COMPLETED",
                 "android.permission.VIBRATE",
                 "android.permission.INTERNET",
+                "android.permission.CAMERA",
             ),
             elements("uses-permission").map { it.getAttributeNS(android, "name") }.toSet(),
         )
+    }
+
+    /** CAMERA setzt sonst stillschweigend eine Kamera voraus, und Play blendete Geräte ohne aus. */
+    @Test fun camerasAreOptional() {
+        val required = elements("uses-feature").associate { it.getAttributeNS(android, "name") to it.getAttributeNS(android, "required") }
+        for (feature in listOf("", ".front", ".autofocus")) assertEquals("false", required["android.hardware.camera$feature"])
     }
 
     /** Die Receiver der Klima-Automatik sind nur für die eigenen PendingIntents. */

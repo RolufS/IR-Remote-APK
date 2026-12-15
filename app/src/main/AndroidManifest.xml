@@ -13,6 +13,18 @@
     <!-- Nur für die optionale Außentemperatur (Standard aus): Ortssuche und Temperatur von Open-Meteo. Ohne
          Einschalten baut die App keine Verbindung auf. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Nur für den Lernmodus: Die Frontkamera liest die Infrarot-Signale einer Fernbedienung. Gefragt wird erst dort;
+         Bilder werden weder gespeichert noch übertragen. Ohne (Front-)Kamera geht alles andere weiterhin. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.front"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.autofocus"
+        android:required="false" />
     <!-- Nur Handys mit Infrarot-Sender: Google Play blendet die App auf Geräten ohne IR aus. Per APK-Sideload
          installiert sie weiterhin überall (Android prüft uses-feature beim Installieren nicht); ohne IR-Sender
          zeigt sie wie bisher den Hinweis. -->

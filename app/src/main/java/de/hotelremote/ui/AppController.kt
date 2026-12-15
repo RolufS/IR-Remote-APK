@@ -19,6 +19,11 @@ import de.hotelremote.data.SavedAc
 import de.hotelremote.data.SavedKeyDevice
 import de.hotelremote.data.SavedRemote
 import de.hotelremote.ir.IrSignal
+import de.hotelremote.learn.LearnDraft
+import de.hotelremote.learn.LearnDraftStorage
+import de.hotelremote.learn.LearnMachine
+import de.hotelremote.learn.LearnProgress
+import de.hotelremote.learn.LearnStep
 import de.hotelremote.wizard.AcWizardMachine
 import de.hotelremote.wizard.AcWizardState
 import de.hotelremote.wizard.ScanRunner
@@ -49,6 +54,9 @@ sealed interface Screen {
     /** Assistent für Geräte mit Tasten (Fernseher, Receiver, Ventilator); welches: [AppUiState.wizardDevice]. */
     data object Wizard : Screen
     data object AcWizard : Screen
+
+    /** Lernmodus: Tasten der Original-Fernbedienung mit der Kamera kopieren ([AppUiState.learn]). */
+    data object Learn : Screen
     data object ExtraKeys : Screen
     data object About : Screen
     data object Language : Screen
@@ -90,6 +98,20 @@ enum class DeviceKind(val page: RoomPage) {
             else -> WizardKeys.TV
         }
 }
+
+/**
+ * Laufender Lernmodus für [device]. [roomId]: ergänzt das vorhandene Gerät dieses Raums; null = neues Gerät, gespeichert
+ * wie im Assistenten (neuer Raum bzw. [AppUiState.wizardRoom]). [supported]: null, solange die Kamera noch geprüft wird.
+ * Verlassen führt zu [returnTo].
+ */
+data class LearnSession(
+    val device: DeviceKind,
+    val roomId: String?,
+    val progress: LearnProgress,
+    val returnTo: Screen,
+    val brand: String = "",
+    val supported: Boolean? = null,
+)
 
 /** Ungespeicherter Stand im Editor. */
 data class AutomationDraft(val name: String, val steps: List<AutomationStep>)
@@ -151,6 +173,8 @@ data class AppUiState(
     val languageFirstStart: Boolean = false,
     /** Aufnahme einer Automation läuft (null = keine). */
     val recording: Recording? = null,
+    /** Lernmodus (null = nicht geöffnet). */
+    val learn: LearnSession? = null,
 )
 
 /**
@@ -176,6 +200,10 @@ class AppController(
     private val stopAcAuto: (roomId: String) -> Boolean = { false },
     /** Code-Datenbank für Receiver bzw. Ventilator (eigene Assets), geöffnet beim ersten Bedarf in [io]. */
     private val openKeyCatalog: (DeviceKind) -> CodeCatalog = { error("Keine Datenbank für $it") },
+    /** Ob die Frontkamera des Handys Tasten lernen kann; wird beim Öffnen des Lernmodus in [io] gefragt. */
+    private val learnSupported: () -> Boolean = { false },
+    /** Angelernte, noch nicht gespeicherte Tasten über das Ende des Prozesses hinweg. */
+    private val learnDrafts: LearnDraftStorage = LearnDraftStorage.None,
 ) {
     private val _state = MutableStateFlow(
         AppUiState(
@@ -191,6 +219,13 @@ class AppController(
     private var scanRunner: ScanRunner? = null
     private var acCatalog: AcCatalog? = null
     private var acMachine: AcWizardMachine? = null
+    private var learnMachine: LearnMachine? = null
+
+    /** Nummer der letzten gelernten Taste; zählt über alle Lernmodi weiter ([LearnMachine]). */
+    private var learnRequest = 0
+
+    /** Zuletzt gemerkter Entwurf dieses Lernmodus (null = keiner geschrieben). */
+    private var learnDraft: LearnDraft? = null
 
     /** Geladene Code-Datenbanken für Receiver und Ventilator mit ihren Marken. */
     private val keyCatalogs = mutableMapOf<DeviceKind, Pair<CodeCatalog, List<Brand>>>()
@@ -225,6 +260,7 @@ class AppController(
                     null
                 }
             }
+            val draft = withContext(io) { learnDrafts.load() }
             // TV- und Klima-Datenbank parallel (beim ersten Start werden beide aus den Assets kopiert).
             val tvJob = async(io) {
                 loadOrNull {
@@ -255,6 +291,7 @@ class AppController(
             } else {
                 openWizard()
             }
+            draft?.let(::restoreLearn)
             // Erststart noch ohne Sprachwahl: der Startbildschirm wartet hinter „Sprache wählen“.
             if (_state.value.languageFirstStart) {
                 languageReturn = _state.value.screen
@@ -656,6 +693,7 @@ class AppController(
 
     /** App nicht mehr sichtbar: ein laufender Suchlauf hält an (weiter mit der Prüfung der Kandidaten). */
     fun onAppStopped() {
+        saveLearnDraft()
         if (scanRunner?.running?.value == true) stopScan()
     }
 
@@ -697,14 +735,138 @@ class AppController(
         val s = machine?.state as? WizardState.Save ?: return
         scanRunner?.stop()
         val brand = brandName.trim().ifBlank { s.brandName }
-        val device = SavedKeyDevice(brand, s.codeLabel, s.keys)
-        when (_state.value.wizardDevice) {
-            DeviceKind.BOX -> saveRoom(RoomPage.BOX, name, { it.copy(box = device) }) { id -> store.setBox(id, device) }
-            DeviceKind.FAN -> saveRoom(RoomPage.FAN, name, { it.copy(fan = device) }) { id -> store.setFan(id, device) }
-            else -> saveRoom(RoomPage.TV, name, { it.copy(brand = brand, codeLabel = s.codeLabel, keys = s.keys) }) { id ->
-                store.setTv(id, brand, s.codeLabel, s.keys)
-            }
+        saveDevice(_state.value.wizardDevice, name, SavedKeyDevice(brand, s.codeLabel, s.keys))
+    }
+
+    /** Speichert ein Gerät mit Tasten (Fernseher, Receiver, Ventilator) als neuen Raum bzw. im Raum des Assistenten. */
+    private fun saveDevice(kind: DeviceKind, name: String?, device: SavedKeyDevice) = when (kind) {
+        DeviceKind.BOX -> saveRoom(RoomPage.BOX, name, { it.copy(box = device) }) { id -> store.setBox(id, device) }
+        DeviceKind.FAN -> saveRoom(RoomPage.FAN, name, { it.copy(fan = device) }) { id -> store.setFan(id, device) }
+        else -> saveRoom(RoomPage.TV, name, { it.copy(brand = device.brand, codeLabel = device.codeLabel, keys = device.keys) }) { id ->
+            store.setTv(id, device.brand, device.codeLabel, device.keys)
         }
+    }
+
+    // ---- Lernmodus ----
+
+    /** Aus dem Code-Assistenten: statt einen Code zu suchen, die Original-Fernbedienung des Geräts kopieren. */
+    fun learnNewDevice() {
+        val s = _state.value
+        if (s.screen != Screen.Wizard) return
+        if (scanRunner?.running?.value == true) stopScan()
+        val brandId = (s.wizard as? WizardState.NoMatch)?.brandId
+        openLearn(
+            LearnMachine(s.wizardDevice.page, lastRequest = learnRequest),
+            s.wizardDevice,
+            roomId = null,
+            returnTo = Screen.Wizard,
+            brand = s.wizardBrands.firstOrNull { it.id == brandId }?.name.orEmpty(),
+        )
+    }
+
+    /** Aus dem ⋮-Menü: Tasten des gezeigten Geräts ergänzen oder ersetzen. */
+    fun learnKeys(page: RoomPage) {
+        val room = _state.value.current ?: return
+        val device = DeviceKind.entries.first { it.page == page }
+        if (_state.value.recording != null || !device.hasKeys || page !in room.devices) return
+        openLearn(LearnMachine(page, room.keysOf(page), learnRequest), device, room.id, returnTo = Screen.Remote)
+    }
+
+    private fun openLearn(machine: LearnMachine, device: DeviceKind, roomId: String?, returnTo: Screen, brand: String = "") {
+        automationRunner.cancel()
+        learnMachine = machine
+        learnDraft = null
+        _state.update {
+            it.copy(screen = Screen.Learn, learn = LearnSession(device, roomId, machine.state, returnTo, brand))
+        }
+        scope.launch {
+            val supported = withContext(io) { learnSupported() }
+            if (learnMachine === machine) _state.update { it.copy(learn = it.learn?.copy(supported = supported)) }
+        }
+    }
+
+    /** Schritt im Lernmodus. */
+    fun <T> learn(action: LearnMachine.() -> T): T? {
+        val machine = learnMachine ?: return null
+        return machine.action().also {
+            learnRequest = machine.state.request
+            _state.update { s -> s.copy(learn = s.learn?.copy(progress = machine.state)) }
+            saveLearnDraft()
+        }
+    }
+
+    /** Eingetippte Marke; in den Entwurf kommt sie erst, wenn die App in den Hintergrund geht. */
+    fun setLearnBrand(brand: String) {
+        _state.update { it.copy(learn = it.learn?.copy(brand = brand)) }
+    }
+
+    private fun saveLearnDraft() {
+        val s = _state.value
+        val session = s.learn ?: return
+        val draft = if (session.progress.learned.isEmpty()) null else {
+            LearnDraft.of(session.device.page, session.roomId ?: s.wizardRoom, session.roomId != null, session.brand, session.progress)
+        }
+        if (draft == learnDraft) return
+        learnDrafts.save(draft)
+        learnDraft = draft
+    }
+
+    private fun clearLearnDraft() {
+        if (learnDraft != null) learnDrafts.save(null)
+        learnDraft = null
+    }
+
+    /** Nach dem Ende des Prozesses: gleich zum Speichern; fehlt der Raum oder das Gerät inzwischen, als neues. */
+    private fun restoreLearn(draft: LearnDraft) {
+        val device = DeviceKind.entries.first { it.page == draft.page }
+        if (!device.hasKeys || draft.keys.isEmpty()) return
+        val room = _state.value.remotes.firstOrNull { it.id == draft.roomId }
+        val extended = room?.takeIf { draft.extend && draft.page in it.devices }
+        val machine = LearnMachine(draft.page, extended?.keysOf(draft.page).orEmpty(), learnRequest)
+        machine.restore(draft.codes(), draft.knownRemote())
+        val returnTo = _state.value.screen
+        _state.update { it.copy(wizardRoom = room?.id) }
+        openLearn(machine, device, extended?.id, returnTo, draft.brand)
+        learnDraft = draft
+    }
+
+    /** Sendet die zuletzt erkannte Taste zur Probe. */
+    fun testLearned() {
+        (learnMachine?.state?.step as? LearnStep.Learned)?.let { send(it.code.toSignal()) }
+    }
+
+    /** Verlässt den Lernmodus; nicht gespeicherte Tasten sind weg (die Rückfrage stellt der Bildschirm). */
+    fun closeLearn() {
+        val session = _state.value.learn ?: return
+        clearLearnDraft()
+        learnMachine = null
+        _state.update {
+            // Der Raum gehört zum Assistenten; außerhalb davon gilt er nicht weiter.
+            it.copy(screen = session.returnTo, learn = null, wizardRoom = it.wizardRoom.takeIf { session.returnTo == Screen.Wizard })
+        }
+    }
+
+    /**
+     * Speichert die gelernten Tasten: beim vorhandenen Gerät dazu, sonst als neues Gerät wie [saveWizard]. Hat der Raum
+     * schon ein solches Gerät, wird es ersetzt, mit [addToExisting] stattdessen ergänzt. Scheitert das Schreiben, gilt
+     * der Stand für diese Sitzung, und der Entwurf bleibt für den nächsten Start.
+     */
+    fun saveLearned(name: String?, brandName: String, codeLabel: String, addToExisting: Boolean = false) {
+        val session = _state.value.learn ?: return
+        val keys = session.progress.learned.mapValues { (_, code) -> code.toSignal() }
+        if (keys.isEmpty()) return
+        val page = session.device.page
+        val roomId = session.roomId ?: _state.value.wizardRoom?.takeIf { addToExisting }
+        learnMachine = null
+        val stored = if (roomId != null) {
+            // saveRoom schreibt in wizardRoom.
+            _state.update { it.copy(wizardRoom = roomId) }
+            saveRoom(page, null, { it.withKeys(page, keys) }) { id -> store.addKeys(id, page, keys) }
+        } else {
+            saveDevice(session.device, name, SavedKeyDevice(brandName.trim(), codeLabel, keys))
+        }
+        if (stored) clearLearnDraft()
+        _state.update { it.copy(learn = null) }
     }
 
     // ---- Klima-Assistent ----
@@ -748,13 +910,13 @@ class AppController(
 
     /**
      * Neuer Raum ([change] auf einen leeren Raum) oder Gerät im Raum des Assistenten ([write]); zeigt danach
-     * [page] des Raums. Scheitert das Schreiben, gilt der Stand für diese Sitzung.
+     * [page] des Raums. Scheitert das Schreiben, gilt der Stand für diese Sitzung (false).
      */
-    private fun saveRoom(page: RoomPage, name: String?, change: (SavedRemote) -> SavedRemote, write: (String) -> Unit) {
+    private fun saveRoom(page: RoomPage, name: String?, change: (SavedRemote) -> SavedRemote, write: (String) -> Unit): Boolean {
         val room = _state.value.wizardRoom?.let { id -> _state.value.remotes.firstOrNull { it.id == id } }
         val now = clock()
         val saved: SavedRemote
-        val remotes = if (room == null) {
+        val stored = if (room == null) {
             saved = change(SavedRemote(id = UUID.randomUUID().toString(), name = name, lastUsed = now))
             storing {
                 store.add(saved)
@@ -766,11 +928,18 @@ class AppController(
                 write(room.id)
                 store.setLastPage(room.id, page)
                 store.markUsed(room.id, now)
-                store.all()
+                val all = store.all()
+                // Der Raum besteht bisher nur in dieser Sitzung (Speichern war gescheitert): jetzt ganz schreiben.
+                if (all.any { it.id == saved.id }) all else {
+                    store.add(saved)
+                    store.all()
+                }
             }
-        } ?: (listOf(saved) + _state.value.remotes.filterNot { it.id == saved.id })
+        }
+        val remotes = stored ?: (listOf(saved) + _state.value.remotes.filterNot { it.id == saved.id })
         val current = remotes.firstOrNull { it.id == saved.id } ?: saved
         _state.update { it.copy(current = current, remotes = remotes, screen = Screen.Remote, wizardRoom = null) }
+        return stored != null
     }
 
     // ---- Geräte eines Raums ----

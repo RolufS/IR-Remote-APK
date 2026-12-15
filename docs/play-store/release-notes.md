@@ -16,6 +16,26 @@ Sprach-Tags eingeschlossen (so schlägt die Console es selbst vor):
 </en-US>
 ```
 
+## Version 1.10.0 (versionCode 15)
+
+### Deutsch (de-DE)
+
+```
+Neu in 1.10.0:
+• Original-Fernbedienung kopieren: weißes Papier über die Frontkamera, Fernbedienung darauf, Tasten kurz drücken – die App lernt den Code (Fernseher, Receiver, Ventilatoren).
+• Einzelne Tasten ergänzen oder ersetzen: ⋮ → „Tasten anlernen“.
+• Dafür fragt die App nach der Kamera. Sie läuft nur beim Anlernen; Bilder werden weder gespeichert noch gesendet.
+```
+
+### English (en-US)
+
+```
+New in 1.10.0:
+• Copy the original remote: white paper over the front camera, remote on top, press the keys briefly – the app learns the code (TVs, set-top boxes, fans).
+• Add or replace single keys: ⋮ → “Learn keys”.
+• This needs the camera. It runs only while learning; no pictures are stored or sent.
+```
+
 ## Version 1.9.0 (versionCode 14)
 
 ### Deutsch (de-DE)
@@ -88,7 +108,7 @@ The app: a wizard that finds the right code, a remote with HDMI 1–4, automatio
 
 | Text | Zeichen | Grenze |
 |---|---|---|
-| Deutsch | 397 | 500 |
-| Englisch | 369 | 500 |
+| Deutsch (1.10.0) | 369 | 500 |
+| Englisch (1.10.0) | 303 | 500 |
 
 Gezählt als Unicode-Zeichen (Python `len`) des Codeblock-Inhalts, Zeilenumbrüche mitgezählt.
