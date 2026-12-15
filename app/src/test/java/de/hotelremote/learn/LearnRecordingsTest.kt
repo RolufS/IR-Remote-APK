@@ -49,6 +49,17 @@ class LearnRecordingsTest {
         assertEquals(LearnedCode(LearnProtocol.NECEXT, 0x5441, 0x2E), (decoder.state.result as LearnResult.Decoded).code)
     }
 
+    /** Kamerazeit zählt ab Gerätestart; nach rund 25 Tagen sind das mehr Millisekunden, als in Int passen. */
+    @Test fun cameraTimestampsLongAfterBoot() {
+        for (bootNs in listOf(2_200_000_000_000_000L, 9_000_000_000_000_000L)) {
+            val decoder = LearnDecoder()
+            Recording.ofKey(2).forEachIndexed { i, r ->
+                for (f in r.timesNs.indices) decoder.add(bootNs + i * 20_000_000_000L + r.timesNs[f], r.rowNs, r.rows[f])
+            }
+            assertEquals("$bootNs", LearnedCode(LearnProtocol.NECEXT, 0x5441, 0x15), (decoder.state.result as? LearnResult.Decoded)?.code)
+        }
+    }
+
     @Test fun coverageShowsLightOnlyWhilePulsesArrive() {
         val decoder = LearnDecoder()
         var highest = 0

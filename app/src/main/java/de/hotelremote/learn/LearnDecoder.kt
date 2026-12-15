@@ -35,6 +35,9 @@ class LearnDecoder(known: KnownRemote? = null) {
     private val rowTime = RowTime()
     private var search = KeySearch(known, rowTime)
     private var lastNs = Long.MIN_VALUE
+
+    /** Zeitstempel der Kamera zählen ab Gerätestart; gerechnet wird ab dem ersten Bild, damit Zeiten klein bleiben. */
+    private var originNs = Long.MIN_VALUE
     private var lastRowNs = 0.0
     private var lastRows = 0
 
@@ -70,7 +73,8 @@ class LearnDecoder(known: KnownRemote? = null) {
             lastRowNs = rowTimeNs
         }
         lastNs = timestampNs
-        val lines = analyzer.analyze(timestampNs, rowTimeNs, rows) ?: return
+        if (originNs == Long.MIN_VALUE) originNs = timestampNs - ORIGIN_LEAD_NS
+        val lines = analyzer.analyze(timestampNs - originNs, rowTimeNs, rows) ?: return
         val coverage = meter.add(lines)
         if (state.result !is LearnResult.Decoded) {
             collector.add(lines)?.let { search.add(it) }
@@ -85,5 +89,8 @@ class LearnDecoder(known: KnownRemote? = null) {
         const val MIN_ROW_NS = 500.0
         const val MAX_ROW_NS = 100_000.0
         const val ROW_TIME_JITTER = 0.005
+
+        /** Zeitstempel bleiben positiv, auch wenn die Kamera kurz zurückspringt. */
+        const val ORIGIN_LEAD_NS = 1_000_000_000_000L
     }
 }

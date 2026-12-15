@@ -84,7 +84,8 @@ internal class Press private constructor(
     private fun starts(): DoubleArray {
         val unit = BIT_MS * scale
         val phase = phase(marks.filter { it < firstMs + FIRST_MS }, unit)
-        val first = phase + unit * ((firstMs - phase) / unit).roundToInt()
+        // Als Double runden: Zeiten seit Gerätestart passen nach etwa 25 Tagen nicht mehr in Int.
+        val first = phase + unit * Math.rint((firstMs - phase) / unit)
         return DoubleArray(MAX_SLOT + 1) { first - it * unit }
     }
 
