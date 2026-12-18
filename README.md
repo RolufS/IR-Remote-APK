@@ -270,7 +270,7 @@ Wege, beide ohne Entsperren:
 
 - **Klimaanlage** (ab 1.11.0, Standard aus): Schalter „Klimaanlage auf dem Sperrbildschirm anzeigen“
   (nur bei Räumen mit Klimaanlage). Eine eigene stille Benachrichtigung zeigt die eingestellte Temperatur und
-  den Modus, mit Ein/Aus, − und +, Modus und Lüfter; aufgezogen kommt Swing dazu. Modus, Lüfter und Swing
+  den Modus, mit Ein/Aus, − und + und Lüfter; aufgezogen kommen Modus und Swing dazu. Modus, Lüfter und Swing
   schalten reihum weiter. Jeder Druck sendet sofort den vollständigen Zustand, ohne Entsperren;
   ausgeschaltet werden Änderungen wie in der App nur gemerkt. Ausschalten beendet eine laufende
   Klima-Automatik. Hat der Raum keinen Fernseher, ersetzt sie dessen Benachrichtigung.

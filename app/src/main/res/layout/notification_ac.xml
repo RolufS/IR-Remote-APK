@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Klimaanlage auf dem Sperrbildschirm, eingeklappt: Ein/Aus, kühler, Temperatur mit Modus, wärmer, Modus, Lüfter.
+<!-- Klimaanlage auf dem Sperrbildschirm, eingeklappt: Ein/Aus, kühler, Temperatur mit Modus, wärmer, Lüfter.
+     Der Modus lässt sich nur aufgezogen ändern, damit die Tasten nicht zu eng stehen.
      Höchstens 48 dp hoch (mehr zeigt Android ab Version 12 eingeklappt nicht): 40 dp Tasten + 2 x 4 dp Rand. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -83,22 +84,6 @@
             android:contentDescription="@string/cd_ac_warmer"
             android:scaleType="center"
             android:src="@drawable/ic_ac_warmer" />
-    </FrameLayout>
-
-    <FrameLayout
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_weight="1">
-
-        <ImageView
-            android:id="@+id/ac_mode"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_gravity="center"
-            android:background="@drawable/quick_key_bg"
-            android:contentDescription="@string/ac_mode"
-            android:scaleType="center"
-            android:src="@drawable/ic_stat_ac" />
     </FrameLayout>
 
     <FrameLayout

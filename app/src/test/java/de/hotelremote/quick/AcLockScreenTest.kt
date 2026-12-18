@@ -206,11 +206,18 @@ class AcLockScreenTest {
         assertEquals("An", big().text(R.id.ac_swing_label))
     }
 
+    @Test fun modeKeyOnlyInBigView() {
+        room()
+        QuickControls.refresh(app)
+        assertNull(small().findViewById<View>(R.id.ac_mode))
+        assertEquals("Modus: Kühlen", big().findViewById<View>(R.id.ac_mode).contentDescription)
+    }
+
     /** Jede Taste beider Ansichten löst genau ihren eigenen Broadcast aus. */
     @Test fun everyKeyHasItsOwnBroadcast() {
         room(ac = testAc(SWING_PATHS, AcState(true, "cool", 22.5, "auto", "off")))
         QuickControls.refresh(app)
-        for ((view, keys) in listOf(small() to AC_KEYS.dropLast(1), big() to AC_KEYS)) {
+        for ((view, keys) in listOf(small() to AC_KEYS.filter { it.second !in BIG_ONLY }, big() to AC_KEYS)) {
             for ((id, key) in keys) {
                 shadowOf(app).clearBroadcastIntents()
                 view.findViewById<View>(id).performClick()

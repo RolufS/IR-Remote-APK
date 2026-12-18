@@ -19,7 +19,7 @@ import de.hotelremote.ui.ac.swingName
 
 /**
  * Klimaanlage auf dem Sperrbildschirm: eigene dauerhafte, stille Benachrichtigung neben der des Fernsehers
- * ([QuickNotification]) mit Temperatur, Ein/Aus, −/+, Modus und Lüfter, aufgezogen auch Swing. Sie gehört zum zuletzt
+ * ([QuickNotification]) mit Temperatur, Ein/Aus, −/+ und Lüfter, aufgezogen auch Modus und Swing. Sie gehört zum zuletzt
  * benutzten Raum und erscheint nur, wenn dieser eine Klimaanlage hat. Die Tasten senden per Broadcast ohne Entsperren.
  */
 class AcNotification(private val context: Context) {
@@ -68,10 +68,10 @@ class AcNotification(private val context: Context) {
         setTextViewText(R.id.ac_status, if (v.state.power) mode else context.getString(R.string.ac_power_off))
         setInt(R.id.ac_cooler, "setImageAlpha", if (v.canCooler) 255 else DIMMED)
         setInt(R.id.ac_warmer, "setImageAlpha", if (v.canWarmer) 255 else DIMMED)
-        setImageViewResource(if (big) R.id.ac_mode_icon else R.id.ac_mode, modeDrawable(v.state.mode))
-        setContentDescription(R.id.ac_mode, "${context.getString(R.string.ac_mode)}: $mode")
         setContentDescription(R.id.ac_fan, "${context.getString(R.string.ac_fan)}: $fan")
         if (big) {
+            setImageViewResource(R.id.ac_mode_icon, modeDrawable(v.state.mode))
+            setContentDescription(R.id.ac_mode, "${context.getString(R.string.ac_mode)}: $mode")
             setTextViewText(R.id.ac_mode_label, mode)
             setTextViewText(R.id.ac_fan_label, fan)
             val swing = v.state.swing?.takeIf { v.swings.isNotEmpty() }?.let { name(it, ::swingName) }
@@ -82,7 +82,7 @@ class AcNotification(private val context: Context) {
             }
         }
         for ((id, key) in AC_KEYS) {
-            if (key == AcKey.SWING && !big) continue
+            if (key in BIG_ONLY && !big) continue
             setOnClickPendingIntent(id, AcControlReceiver.pendingIntent(context, roomId, key))
         }
     }
@@ -96,7 +96,10 @@ class AcNotification(private val context: Context) {
     }
 }
 
-/** Ansicht und Taste in notification_ac.xml und notification_ac_big.xml (Swing nur dort). */
+/** Tasten, die nur die aufgezogene Ansicht hat. */
+internal val BIG_ONLY = setOf(AcKey.MODE, AcKey.SWING)
+
+/** Ansicht und Taste in notification_ac.xml und notification_ac_big.xml ([BIG_ONLY] nur dort). */
 internal val AC_KEYS: List<Pair<Int, AcKey>> = listOf(
     R.id.ac_power to AcKey.POWER,
     R.id.ac_cooler to AcKey.COOLER,
