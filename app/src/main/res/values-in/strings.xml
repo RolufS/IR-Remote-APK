@@ -426,4 +426,6 @@
     <string name="learn_duplicate_loses">“%1$s” akan kehilangan sinyal ini.</string>
     <string name="learn_replaces">“%1$s” sudah punya perangkat ini. Perangkat itu akan diganti.</string>
     <string name="learn_replace_fewer">Perangkat yang ada di “%1$s” punya %2$d tombol, sedangkan yang dipelajari baru %3$d. Mengganti akan menghapus tombol sebelumnya. Menambahkan akan mempertahankannya dan menyertakan tombol yang dipelajari.</string>
+    <string name="quick_ac_switch">Tampilkan AC di layar kunci</string>
+    <string name="quick_ac_hint">Notifikasi senyap tersendiri dengan suhu, nyala/mati, −/+, mode, dan kipas, tanpa membuka kunci. Siapa pun yang memegang ponselmu bisa mengendalikan AC.</string>
 </resources>

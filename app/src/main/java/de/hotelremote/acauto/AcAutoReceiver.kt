@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import de.hotelremote.data.RemoteStore
 import de.hotelremote.ir.DirectSender
+import de.hotelremote.quick.QuickControls
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -28,7 +29,8 @@ class AcAutoReceiver : BroadcastReceiver() {
                 val app = context.applicationContext
                 CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
                     try {
-                        withTimeoutOrNull(MAX_RECEIVER_MS) { tick(app) }
+                        val result = withTimeoutOrNull(MAX_RECEIVER_MS) { tick(app) }
+                        if (result == AcAutoTick.SENT) QuickControls.refreshAc(app)
                     } finally {
                         pending?.finish()
                     }

@@ -80,6 +80,10 @@
         <receiver
             android:name=".quick.QuickControlReceiver"
             android:exported="false" />
+        <!-- Tasten der Klimaanlage auf dem Sperrbildschirm. -->
+        <receiver
+            android:name=".quick.AcControlReceiver"
+            android:exported="false" />
         <receiver
             android:name=".quick.QuickWidgetProvider"
             android:exported="true"

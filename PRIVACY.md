@@ -61,7 +61,9 @@ Original-Fernbedienung kopierst; Bilder werden dabei weder gespeichert noch
 - **Sperrbildschirm.** Optional (Standard aus) lässt sich die Fernbedienung über
   dem Sperrbildschirm öffnen. Dort zeigt die App nur den Namen der zuletzt
   benutzten Fernbedienung und ihre Tasten; nichts ist änderbar, es werden keine
-  weiteren Daten angezeigt und keine Daten erhoben.
+  weiteren Daten angezeigt und keine Daten erhoben. Ebenfalls optional (Standard aus)
+  zeigt eine Benachrichtigung dort die Klimaanlage: Name des Raums, eingestellte
+  Temperatur, Modus und Lüfter.
 - **Berechtigungen:**
   - „Infrarot senden“ (`android.permission.TRANSMIT_IR`), um Signale an
     Fernseher, Receiver, Klimaanlage oder Ventilator zu senden.
@@ -126,7 +128,8 @@ no pictures are stored or transmitted. No accounts, no ads, no tracking.
   temperature are stored only locally in the app's private storage. They are not backed up or synced and are deleted when the app is uninstalled.
 - **Lock screen.** Optionally (off by default) the remote can be opened over the lock screen.
   It then shows only the name of the last used remote and its keys; nothing can be changed,
-  no other data is shown and no data is collected.
+  no other data is shown and no data is collected. Also optional (off by default), a notification
+  shows the air conditioner there: room name, set temperature, mode and fan.
 - **Permissions.** "Internet" (`INTERNET`) only for the optional outdoor temperature and "camera" (`CAMERA`) only for learning mode; all others act on the device
   only: "transmit infrared" (`TRANSMIT_IR`),
   exact alarms for the sleep timer (`SCHEDULE_EXACT_ALARM`), notifications for the time left and the running AC

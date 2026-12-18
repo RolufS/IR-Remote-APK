@@ -294,6 +294,7 @@ fun App(vm: AppViewModel, onExit: () -> Unit) {
                 onNotificationButtons = vm::setNotificationButtons,
                 onLockStyle = vm::setLockStyle,
                 onFullRemote = vm::setFullRemote,
+                onLockAc = vm::setLockAc,
             )
             state.screen is Screen.AutomationEdit -> {
                 val edit = state.screen as Screen.AutomationEdit

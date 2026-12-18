@@ -28,12 +28,14 @@ class QuickNotification(private val context: Context) {
 
     /** Zeigt die Benachrichtigung nach [prefs], wenn eingeschaltet und erlaubt; sonst entfernt sie sie. */
     fun update(remote: SavedRemote?, prefs: QuickPrefs) {
-        if (prefs.lockScreen && AndroidSleepTimerNotifier.canPostNotifications(context)) show(remote, prefs) else manager.cancel(ID)
+        // Raum nur mit Klimaanlage (ohne Fernseher): dort genügt deren eigene Benachrichtigung.
+        val onlyAc = prefs.lockAc && remote != null && remote.ac != null && !remote.hasTv
+        if (prefs.lockScreen && !onlyAc && AndroidSleepTimerNotifier.canPostNotifications(context)) show(remote, prefs) else manager.cancel(ID)
     }
 
     @SuppressLint("MissingPermission") // geprüft mit canPostNotifications()
     private fun show(remote: SavedRemote?, prefs: QuickPrefs) {
-        ensureChannel()
+        ensureQuickChannel(context)
         val views = RemoteViews(context.packageName, R.layout.notification_quick).apply {
             bindQuickButtons(context, prefs.notificationButtons, QuickButtons.MAX_NOTIFICATION, "notification")
             bindFullRemoteHint(R.id.quick_full_hint, prefs.fullRemote, View.GONE)
@@ -73,19 +75,21 @@ class QuickNotification(private val context: Context) {
         return if (fullRemote) "$name · ${context.getString(R.string.lock_tap_full_remote)}" else name
     }
 
-    private fun ensureChannel() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val channel = NotificationChannel(CHANNEL, context.getString(R.string.menu_quick), NotificationManager.IMPORTANCE_LOW).apply {
-            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-            setShowBadge(false)
-        }
-        context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
-    }
-
     companion object {
         const val CHANNEL = "quick_controls"
 
         /** 1 und 2 belegt der Sleep-Timer. */
         const val ID = 3
     }
+}
+
+/** Kanal „Schnellsteuerung“ (still, auf dem Sperrbildschirm sichtbar) für Fernseher und Klimaanlage. */
+internal fun ensureQuickChannel(context: Context) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+    val name = context.getString(R.string.menu_quick)
+    val channel = NotificationChannel(QuickNotification.CHANNEL, name, NotificationManager.IMPORTANCE_LOW).apply {
+        lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        setShowBadge(false)
+    }
+    context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
 }

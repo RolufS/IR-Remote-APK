@@ -13,8 +13,8 @@ android {
         applicationId = "de.hotelremote"
         minSdk = 23
         targetSdk = 36
-        versionCode = 15
-        versionName = "1.10.0"
+        versionCode = 16
+        versionName = "1.11.0"
     }
 
     androidResources {

@@ -426,4 +426,6 @@
     <string name="learn_duplicate_loses">«\u00A0%1$s\u00A0» perdra alors ce signal.</string>
     <string name="learn_replaces">«\u00A0%1$s\u00A0» contient déjà cet appareil. Il sera remplacé.</string>
     <string name="learn_replace_fewer">L’appareil existant dans «\u00A0%1$s\u00A0» a %2$d touches, mais seulement %3$d ont été apprises. Remplacer supprime les touches précédentes. Ajouter les conserve et y joint les touches apprises.</string>
+    <string name="quick_ac_switch">Afficher la climatisation sur l’écran de verrouillage</string>
+    <string name="quick_ac_hint">Une notification silencieuse à part avec température, marche/arrêt, −/+, mode et ventilation, sans déverrouiller. Toute personne ayant ton téléphone en main pourra alors piloter la climatisation.</string>
 </resources>
