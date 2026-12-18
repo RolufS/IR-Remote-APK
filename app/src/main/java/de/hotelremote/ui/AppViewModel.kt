@@ -23,6 +23,7 @@ import de.hotelremote.learn.LearnDraftStore
 import de.hotelremote.learn.LearnResult
 import de.hotelremote.learn.LearnScanner
 import de.hotelremote.learn.LineCamera
+import de.hotelremote.quick.AcControls
 import de.hotelremote.quick.LockStyle
 import de.hotelremote.quick.QuickButton
 import de.hotelremote.quick.QuickControls
@@ -39,15 +40,18 @@ import de.hotelremote.ui.language.LanguageChoice
 import de.hotelremote.ui.remote.KeyHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Verdrahtet Android-Teile (IR-Sender, Dateien, Ressourcen) mit dem [AppController]. */
@@ -155,6 +159,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app), KeyHandler, SleepT
         refreshQuickControls()
     }
 
+    /** Klimaanlage als eigene Benachrichtigung auf dem Sperrbildschirm. */
+    fun setLockAc(on: Boolean) {
+        quickSettings.lockAc = on
+        _quickPrefs.update { it.copy(lockAc = on) }
+        refreshQuickControls()
+    }
+
     fun setLockScreenControls(on: Boolean) {
         quickSettings.lockScreen = on
         _quickPrefs.update { it.copy(lockScreen = on) }
@@ -190,6 +201,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app), KeyHandler, SleepT
                 .distinctUntilChanged()
                 .filterNotNull()
                 .collect { (roomId, state) -> controller.acStateSent(roomId, state) }
+        }
+        // Klimaanlage auf dem Sperrbildschirm bedient, während die App noch läuft: den neuen Zustand anzeigen.
+        viewModelScope.launch {
+            AcControls.changes.collect { (roomId, state) -> controller.acStateSent(roomId, state) }
+        }
+        // Klimaanlage in der App bedient (oder ersetzt): ihre Sperrbildschirm-Benachrichtigung nach kurzer Ruhe auffrischen.
+        viewModelScope.launch {
+            controller.state
+                .filter { !it.loading }
+                .map { s -> s.current?.let { it.id to it.ac } }
+                .distinctUntilChanged()
+                .collectLatest {
+                    delay(AC_REFRESH_DELAY_MS)
+                    withContext(Dispatchers.IO) { QuickControls.refreshAc(getApplication()) }
+                }
         }
         // Nach dem Laden und bei jedem Wechsel (oder Umbenennen) der aktuellen = zuletzt benutzten Fernbedienung.
         viewModelScope.launch {
@@ -281,6 +307,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app), KeyHandler, SleepT
     }
 
     companion object {
+        private const val AC_REFRESH_DELAY_MS = 300L
+
         /** Testanschluss: Kamera des Lernmodus. */
         var cameraFactory: (Application) -> LineCamera = { Camera2LineCamera(it) }
     }

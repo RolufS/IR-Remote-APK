@@ -3,6 +3,9 @@ package de.hotelremote.ui.quick
 import android.Manifest
 import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -18,6 +21,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
 import de.hotelremote.Keys
 import de.hotelremote.data.SavedRemote
+import de.hotelremote.data.testAc
 import de.hotelremote.ir.IrSignal
 import de.hotelremote.quick.LockStyle
 import de.hotelremote.quick.QuickButton
@@ -177,5 +181,19 @@ class QuickControlsScreenTest {
     @Test fun addRemoteTileButton() {
         show(remote(Keys.POWER))
         rule.onNodeWithText("Kachel „TV Fernbedienung“ hinzufügen").performScrollTo().assertExists()
+    }
+
+    @Test fun acSwitchOnlyWithAirConditioner() {
+        shadowOf(ApplicationProvider.getApplicationContext<Application>()).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val set = mutableListOf<Boolean>()
+        var room by mutableStateOf(remote(Keys.POWER))
+        rule.setContent {
+            HotelRemoteTheme { QuickControlsScreen(room, QuickPrefs(null, false), {}, { lock += it }, onBack = {}, onLockAc = { set += it }) }
+        }
+        rule.onNodeWithTag("quick_lock_ac").assertDoesNotExist()
+        rule.runOnIdle { room = room.copy(ac = testAc()) }
+        rule.onNodeWithTag("quick_lock_ac").performScrollTo().assertIsOff().performClick()
+        assertEquals(listOf(true), set)
+        assertEquals(emptyList<Boolean>(), lock)
     }
 }

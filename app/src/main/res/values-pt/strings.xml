@@ -426,4 +426,6 @@
     <string name="learn_duplicate_loses">Nesse caso, “%1$s” perde este sinal.</string>
     <string name="learn_replaces">“%1$s” já tem este dispositivo. Ele será substituído.</string>
     <string name="learn_replace_fewer">O dispositivo que já existe em “%1$s” tem %2$d teclas, mas só %3$d foram aprendidas. Substituir remove as teclas anteriores. Adicionar mantém essas teclas e inclui as aprendidas.</string>
+    <string name="quick_ac_switch">Mostrar o ar-condicionado na tela de bloqueio</string>
+    <string name="quick_ac_hint">Uma notificação silenciosa separada com temperatura, liga/desliga, −/+, modo e ventilação, sem desbloquear. Qualquer pessoa com seu celular na mão poderá controlar o ar-condicionado.</string>
 </resources>

@@ -16,6 +16,22 @@ Sprach-Tags eingeschlossen (so schlägt die Console es selbst vor):
 </en-US>
 ```
 
+## Version 1.11.0 (versionCode 16)
+
+### Deutsch (de-DE)
+
+```
+Neu in 1.11.0:
+• Klimaanlage auf dem Sperrbildschirm: Temperatur, Ein/Aus, −/+, Modus und Lüfter, ohne das Handy zu entsperren. Einschalten unter ⋮ → Schnellsteuerung.
+```
+
+### English (en-US)
+
+```
+New in 1.11.0:
+• Air conditioner on the lock screen: temperature, power, −/+, mode and fan without unlocking the phone. Turn it on under ⋮ → Quick controls.
+```
+
 ## Version 1.10.0 (versionCode 15)
 
 ### Deutsch (de-DE)
@@ -108,6 +124,8 @@ The app: a wizard that finds the right code, a remote with HDMI 1–4, automatio
 
 | Text | Zeichen | Grenze |
 |---|---|---|
+| Deutsch (1.11.0) | 167 | 500 |
+| Englisch (1.11.0) | 156 | 500 |
 | Deutsch (1.10.0) | 369 | 500 |
 | Englisch (1.10.0) | 303 | 500 |
 

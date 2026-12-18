@@ -120,8 +120,16 @@ object QuickControls {
         val app = context.applicationContext
         val remote = lastRemote(app)
         QuickWidgetProvider.updateAll(app, remote)
-        QuickNotification(app).update(remote, settings(app).load())
+        val prefs = settings(app).load()
+        QuickNotification(app).update(remote, prefs)
+        AcNotification(app).update(remote, prefs)
         requestRemoteTileUpdate(app)
+    }
+
+    /** Nur der Zustand der Klimaanlage hat sich geändert: ihre Benachrichtigung neu aufbauen. */
+    fun refreshAc(context: Context) {
+        val app = context.applicationContext
+        AcNotification(app).update(lastRemote(app), settings(app).load())
     }
 
     /**

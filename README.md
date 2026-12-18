@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/RolufS/IR-Remote-APK/releases/latest"><img src="https://img.shields.io/badge/Version-1.10.0-2C5199" alt="Version 1.10.0"></a>
+  <a href="https://github.com/RolufS/IR-Remote-APK/releases/latest"><img src="https://img.shields.io/badge/Version-1.11.0-2C5199" alt="Version 1.11.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/Lizenz-MIT-2F9E44" alt="Lizenz: MIT"></a>
   <img src="https://img.shields.io/badge/No%20ads%20%C2%B7%20No%20tracking%20%C2%B7%20Internet%20only%20for%20optional%20weather-CF3B31" alt="No ads · No tracking · Internet only for optional weather">
   <img src="https://img.shields.io/badge/Android-6%2B-3DDC84?logo=android&logoColor=white" alt="Android 6+">
@@ -65,6 +65,7 @@ Original-Fernbedienung mit der Frontkamera kopieren, wenn es für ein Gerät kei
 - Kacheln in den Schnelleinstellungen: Ein/Aus, leiser, lauter, Eingang – auch auf dem Sperrbildschirm.
 - Widget mit 1–6 frei belegbaren Knöpfen (Tasten oder Automationen), Live-Vorschau beim Einrichten.
 - Sperrbildschirm-Benachrichtigung, aufziehbar zur Mini-Fernbedienung – auf Wunsch öffnet ein Tipp die ganze Fernbedienung über dem Sperrbildschirm.
+- Klimaanlage auf dem Sperrbildschirm: Temperatur, Ein/Aus, −/+, Modus und Lüfter ohne Entsperren.
 
 **❄️ Klimaanlage**
 - Eigener Assistent: Marke wählen, die App sendet „Ein · Kühlen · 24 °C“, du sagst, ob die Anlage reagiert hat – danach „Aus“ zur Bestätigung.
@@ -129,7 +130,7 @@ genaue Aussehen hängt vom Hersteller ab.</sub>
 2. Auf dem Handy öffnen und die Installation aus unbekannten Quellen für den Browser bzw. Dateimanager erlauben.
 3. Beim ersten Start die Sprache wählen – danach führt der Assistent zur passenden Fernbedienung.
 
-Per USB: `adb install -r Fernbedienung-1.10.0.apk`
+Per USB: `adb install -r Fernbedienung-1.11.0.apk`
 
 **Xiaomi / Redmi / POCO (MIUI, HyperOS):** Für `adb install` in den Entwickleroptionen „Installation über USB“
 einschalten. Damit der Sleep-Timer auch bei geschlossener App zuverlässig auslöst, in den App-Infos unter
@@ -267,6 +268,13 @@ Wege, beide ohne Entsperren:
   Handy in der Hand hat, kann damit den Fernseher bedienen – sonst nichts. Ist die Option
   aus, ist die Kachel ausgegraut („In der App aktivieren“).
 
+- **Klimaanlage** (ab 1.11.0, Standard aus): Schalter „Klimaanlage auf dem Sperrbildschirm anzeigen“
+  (nur bei Räumen mit Klimaanlage). Eine eigene stille Benachrichtigung zeigt die eingestellte Temperatur und
+  den Modus, mit Ein/Aus, − und + und Lüfter; aufgezogen kommen Modus und Swing dazu. Modus, Lüfter und Swing
+  schalten reihum weiter. Jeder Druck sendet sofort den vollständigen Zustand, ohne Entsperren;
+  ausgeschaltet werden Änderungen wie in der App nur gemerkt. Ausschalten beendet eine laufende
+  Klima-Automatik. Hat der Raum keinen Fernseher, ersetzt sie dessen Benachrichtigung.
+
 **Belegung** (Widget und Benachrichtigung): jede Taste der zuletzt benutzten
 Fernbedienung (Gruppen „Häufig“, „Alle Tasten“, „Weitere Tasten“ mit den Extra-Tasten
 wie „Netflix“), „Eingang“ oder eine Automation dieser Fernbedienung. Automationen laufen
@@ -312,12 +320,12 @@ Widget-Info
 ```
 ./gradlew :app:assembleRelease
 mkdir -p dist
-cp app/build/outputs/apk/release/app-release.apk dist/Fernbedienung-1.10.0.apk
+cp app/build/outputs/apk/release/app-release.apk dist/Fernbedienung-1.11.0.apk
 ```
 
 Gradle legt `app/build/outputs/apk/release/app-release.apk` an; die Kopie unter
-`dist/Fernbedienung-1.10.0.apk` ist die Datei zum Installieren (`dist/` steht nicht
-im Repo). Installieren per USB: `adb install -r dist/Fernbedienung-1.10.0.apk`.
+`dist/Fernbedienung-1.11.0.apk` ist die Datei zum Installieren (`dist/` steht nicht
+im Repo). Installieren per USB: `adb install -r dist/Fernbedienung-1.11.0.apk`.
 
 Zum Signieren stehen
 in `~/.gradle/gradle.properties` (außerhalb des Repos) vier Properties:
@@ -338,7 +346,7 @@ Schlüssel signiert wie das APK (Properties wie oben):
 ```
 ./gradlew :app:bundleRelease
 mkdir -p dist
-cp app/build/outputs/bundle/release/app-release.aab dist/Fernbedienung-1.10.0.aab
+cp app/build/outputs/bundle/release/app-release.aab dist/Fernbedienung-1.11.0.aab
 ```
 
 Play App Signing: Beim ersten Upload fragt die Play Console nach dem

@@ -14,6 +14,7 @@ data class QuickPrefs(
     val notificationButtons: List<QuickButton> = QuickButtons.DEFAULT,
     val lockStyle: LockStyle = LockStyle.EXPANDED,
     val fullRemote: Boolean = false,
+    val lockAc: Boolean = false,
 )
 
 /**
@@ -45,6 +46,11 @@ class QuickSettings(private val prefs: SharedPreferences) {
         get() = prefs.getBoolean(FULL_REMOTE, false)
         set(value) = prefs.edit { putBoolean(FULL_REMOTE, value) }
 
+    /** Klimaanlage als eigene Benachrichtigung auf dem Sperrbildschirm (Standard aus). */
+    var lockAc: Boolean
+        get() = prefs.getBoolean(LOCK_AC, false)
+        set(value) = prefs.edit { putBoolean(LOCK_AC, value) }
+
     /** Knöpfe der Sperrbildschirm-Benachrichtigung (eine Belegung für alle, 1 bis 5). */
     var notificationButtons: List<QuickButton>
         get() = QuickButtons.normalize(QuickButtons.decodeList(prefs.getString(NOTIFICATION_BUTTONS, null)) ?: QuickButtons.DEFAULT, QuickButtons.MAX_NOTIFICATION)
@@ -60,7 +66,7 @@ class QuickSettings(private val prefs: SharedPreferences) {
     /** Widget vom Startbildschirm entfernt: Belegung löschen. */
     fun removeWidget(widgetId: Int) = prefs.edit { remove(widgetKey(widgetId)) }
 
-    fun load() = QuickPrefs(inputKey, lockScreen, notificationButtons, lockStyle, fullRemote)
+    fun load() = QuickPrefs(inputKey, lockScreen, notificationButtons, lockStyle, fullRemote, lockAc)
 
     /**
      * Toggle-Zustand (RC5/RC6) der Schnellsteuerung, dauerhaft gespeichert: Kachel- und Widget-Tipps laufen oft in
@@ -83,6 +89,7 @@ class QuickSettings(private val prefs: SharedPreferences) {
         private const val LOCK_SCREEN = "lock_screen"
         private const val LOCK_STYLE = "lock_style"
         private const val FULL_REMOTE = "full_remote"
+        private const val LOCK_AC = "lock_ac"
         private const val TOGGLE_PREFIX = "toggle_"
         private const val NOTIFICATION_BUTTONS = "notification_buttons"
         private const val WIDGET_PREFIX = "widget_buttons_"

@@ -89,6 +89,7 @@ fun QuickControlsScreen(
     onNotificationButtons: (List<QuickButton>) -> Unit = {},
     onLockStyle: (LockStyle) -> Unit = {},
     onFullRemote: (Boolean) -> Unit = {},
+    onLockAc: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     var editNotification by rememberSaveable { mutableStateOf(false) }
@@ -114,17 +115,20 @@ fun QuickControlsScreen(
         if (canPost) denied = false
         onPauseOrDispose { }
     }
+    // Welcher Schalter nach der Erlaubnis gefragt hat (Fernseher oder Klimaanlage).
+    var askedForAc by rememberSaveable { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         denied = !granted
         canPost = AndroidSleepTimerNotifier.canPostNotifications(context)
-        if (granted) onLockScreen(true)
+        if (granted) (if (askedForAc) onLockAc else onLockScreen)(true)
     }
-    fun setLockScreen(on: Boolean) {
+    fun switchOn(on: Boolean, ac: Boolean) {
         if (on && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !canPost) {
+            askedForAc = ac
             permission.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
             denied = false
-            onLockScreen(on)
+            (if (ac) onLockAc else onLockScreen)(on)
         }
     }
     val backDesc = stringResource(R.string.cd_back)
@@ -170,7 +174,7 @@ fun QuickControlsScreen(
                     fontSize = 16.sp,
                     modifier = Modifier.weight(1f).padding(end = 12.dp),
                 )
-                Switch(checked = prefs.lockScreen, onCheckedChange = ::setLockScreen, modifier = Modifier.testTag("quick_lock"))
+                Switch(checked = prefs.lockScreen, onCheckedChange = { switchOn(it, ac = false) }, modifier = Modifier.testTag("quick_lock"))
             }
             Body(stringResource(R.string.quick_lock_hint))
             if (prefs.lockScreen) {
@@ -186,7 +190,19 @@ fun QuickControlsScreen(
                 ) { onLockStyle(LockStyle.EXPANDED) }
             }
             Action(stringResource(R.string.qb_edit_notification), Modifier.testTag("quick_notif_buttons")) { editNotification = true }
-            if (denied || (prefs.lockScreen && !canPost)) {
+            if (remote.ac != null) {
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.quick_ac_switch),
+                        color = RemoteColors.KeyText,
+                        fontSize = 16.sp,
+                        modifier = Modifier.weight(1f).padding(end = 12.dp),
+                    )
+                    Switch(checked = prefs.lockAc, onCheckedChange = { switchOn(it, ac = true) }, modifier = Modifier.testTag("quick_lock_ac"))
+                }
+                Body(stringResource(R.string.quick_ac_hint))
+            }
+            if (denied || ((prefs.lockScreen || (prefs.lockAc && remote.ac != null)) && !canPost)) {
                 Body(stringResource(R.string.quick_notif_blocked), Modifier.testTag("quick_notif_blocked"))
             }
 
