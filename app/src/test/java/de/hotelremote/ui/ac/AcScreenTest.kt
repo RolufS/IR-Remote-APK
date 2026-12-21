@@ -1,5 +1,9 @@
 package de.hotelremote.ui.ac
 
+import androidx.compose.ui.test.longClick
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -186,6 +190,20 @@ class AcScreenTest {
     fun runningAutomationIsShown() {
         show(acView(), climate(WeatherSettings(true, PLACE), running = true, target = 26.0))
         rule.onNodeWithTag("ac_auto_running", useUnmergedTree = true).assertTextEquals("Läuft · 26 °C")
+    }
+
+    /** Nur bei Anlagen mit Umschalt-Bit: Hinweis, und langes Drücken richtet die Anzeige, ohne zusätzlich zu tippen. */
+    @Test
+    fun longPressCorrectsPowerDisplay() {
+        var view by mutableStateOf(acView())
+        rule.setContent { HotelRemoteTheme { AcScreen(AcPanel(view, { actions += it })) } }
+        rule.onNodeWithTag("ac_power_correct").assertDoesNotExist()
+        rule.runOnIdle { view = view.copy(togglesPower = true) }
+        rule.onNodeWithTag("ac_power_correct").assertExists()
+        rule.onNodeWithTag("key_ac_power").performTouchInput { longClick() }
+        assertEquals(listOf<AcAction>(AcAction.CorrectPower), actions)
+        rule.onNodeWithTag("key_ac_power").performClick()
+        assertEquals(listOf(AcAction.CorrectPower, AcAction.Power), actions)
     }
 }
 

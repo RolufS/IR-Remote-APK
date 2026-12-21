@@ -101,7 +101,7 @@ fun AcScreen(panel: AcPanel, modifier: Modifier = Modifier) {
                 shape = CircleShape,
                 brush = PowerBrush,
                 onTap = { action(AcAction.Power) },
-                onLongPress = null,
+                onLongPress = if (view.togglesPower) ({ action(AcAction.CorrectPower) }) else null,
                 onPressStart = null,
             ) {
                 Icon(PowerIcon, null, Modifier.size(26.dp), tint = Color.White)
@@ -192,6 +192,16 @@ private fun Display(view: AcView, climate: AcClimate?, modifier: Modifier) {
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.testTag("ac_off").padding(top = 4.dp),
+            )
+        }
+        if (view.togglesPower) {
+            Text(
+                stringResource(R.string.ac_power_correct),
+                color = RemoteColors.KeyText.copy(alpha = 0.6f),
+                fontSize = 11.sp,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                modifier = Modifier.testTag("ac_power_correct").padding(top = 4.dp),
             )
         }
         Box(Modifier.padding(top = 4.dp).testTag("ac_outdoor_slot")) {

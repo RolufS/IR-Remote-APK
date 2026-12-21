@@ -34,13 +34,13 @@ class AcCodes private constructor(private val commands: Map<String, IntArray>) {
     private val hasSwingLevel: Boolean = states.firstOrNull()?.size == 4
 
     /**
-     * Ohne Swing-Ebene, aber in einem Format mit bekannter Swing-Stelle ([AcSwing]): die aufgezeichnete Stellung, sonst
+     * Ohne Swing-Ebene, aber in einem Format mit bekannter Swing-Stelle ([AcTelegram]): die aufgezeichnete Stellung, sonst
      * null. Einzelne Aufnahmen sind fehlerhaft, daher zählt die erste lesbare unter den ersten.
      */
     private val recordedSwing: String? = if (hasSwingLevel) {
         null
     } else {
-        states.asSequence().take(PROBES).firstNotNullOfOrNull { s -> commands[s.joinToString("/")]?.let(AcSwing::of) }
+        states.asSequence().take(PROBES).firstNotNullOfOrNull { s -> commands[s.joinToString("/")]?.let(AcTelegram::swing) }
     }
 
     /** true, wenn sich Swing wählen lässt: aufgezeichnet oder berechnet. */
@@ -71,21 +71,34 @@ class AcCodes private constructor(private val commands: Map<String, IntArray>) {
             }
         }.map { it.last().toDouble() }.distinct().sorted()
 
-    /** Exakt das Signal für diesen Zustand, sonst null. Ausgeschaltet heißt immer `off`. */
-    fun signalFor(power: Boolean, mode: String, fan: String, swing: String?, temp: Double): IrSignal? {
+    /**
+     * true, wenn die Anlage mit demselben Bit ein- und ausgeschaltet wird: Einschalten braucht dann `turnOn` in
+     * [signalFor], und Ein/Aus an der Anlage vorbei verkehrt die Anzeige der App.
+     */
+    val togglesPower: Boolean = commands[OFF]?.let(AcTelegram::togglesPower) == true
+
+    /**
+     * Exakt das Signal für diesen Zustand, sonst null. Ausgeschaltet heißt immer `off`. [turnOn]: Die Anlage ist noch
+     * aus und soll angehen (nur für Anlagen mit [togglesPower] von Bedeutung).
+     */
+    fun signalFor(power: Boolean, mode: String, fan: String, swing: String?, temp: Double, turnOn: Boolean = false): IrSignal? {
         if (!power) return off
         if (hasSwing != (swing != null)) return null
-        if (recordedSwing != null && swing != null) return withSwing(path(mode, fan, null, temp), swing)?.let(::signal)
-        return signal(path(mode, fan, swing, temp))
+        val pulses = if (recordedSwing != null && swing != null) {
+            withSwing(path(mode, fan, null, temp), swing)
+        } else {
+            commands[path(mode, fan, swing, temp)]
+        } ?: return null
+        return signal(if (togglesPower) AcTelegram.withPowerToggle(pulses, turnOn) ?: pulses else pulses)
     }
 
-    private fun otherSwing(swing: String) = if (swing == AcSwing.ON) AcSwing.OFF else AcSwing.ON
+    private fun otherSwing(swing: String) = if (swing == AcTelegram.ON) AcTelegram.OFF else AcTelegram.ON
 
     /** Kommando [path] mit berechneter Swing-Stellung; eine unlesbare Aufnahme gilt unverändert als [recordedSwing]. */
     private fun withSwing(path: String, swing: String): IntArray? {
-        if (swing != AcSwing.ON && swing != AcSwing.OFF) return null
+        if (swing != AcTelegram.ON && swing != AcTelegram.OFF) return null
         val pulses = commands[path] ?: return null
-        return AcSwing.with(pulses, swing) ?: pulses.takeIf { swing == recordedSwing }
+        return AcTelegram.withSwing(pulses, swing) ?: pulses.takeIf { swing == recordedSwing }
     }
 
     private fun signal(path: String): IrSignal? = commands[path]?.let(::signal)

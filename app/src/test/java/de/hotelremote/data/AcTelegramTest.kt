@@ -1,5 +1,13 @@
 package de.hotelremote.data
 
+import org.junit.Assert.assertFalse
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import de.hotelremote.wizard.AcWizardState
+import de.hotelremote.wizard.AcWizardMachine
+import de.hotelremote.ui.AcController
+import de.hotelremote.ir.IrSignal
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import de.hotelremote.ui.AcAction
@@ -15,10 +23,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Berechneter Swing, geprüft an den echten Aufnahmen der ausgelieferten Datenbank. */
+/** Berechneter Swing und Ein/Aus-Bit, geprüft an den echten Aufnahmen der ausgelieferten Datenbank. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
-class AcSwingTest {
+class AcTelegramTest {
     private val db = AcCodeDatabase.open(ApplicationProvider.getApplicationContext<Context>(), stamp = 4)
     private val devices by lazy { db.brands().flatMap { db.devices(it.id) } }
 
@@ -47,9 +55,9 @@ class AcSwingTest {
             for (path in codes.paths.filter { "/$off/" in it }) {
                 val offPulses = codes.pulses(path)!!
                 val onPulses = codes.pulses(path.replace("/$off/", "/$on/")) ?: continue
-                if (AcSwing.of(offPulses) != AcSwing.OFF || AcSwing.of(onPulses) != AcSwing.ON) continue
-                val there = AcSwing.bytes(AcSwing.with(offPulses, AcSwing.ON)!!) == AcSwing.bytes(onPulses)
-                val back = AcSwing.bytes(AcSwing.with(onPulses, AcSwing.OFF)!!) == AcSwing.bytes(offPulses)
+                if (AcTelegram.swing(offPulses) != AcTelegram.OFF || AcTelegram.swing(onPulses) != AcTelegram.ON) continue
+                val there = AcTelegram.bytes(AcTelegram.withSwing(offPulses, AcTelegram.ON)!!) == AcTelegram.bytes(onPulses)
+                val back = AcTelegram.bytes(AcTelegram.withSwing(onPulses, AcTelegram.OFF)!!) == AcTelegram.bytes(offPulses)
                 assertEquals("$source $path", there, back)
                 if (there) equal++
             }
@@ -68,7 +76,7 @@ class AcSwingTest {
         // Letztes Byte 07 -> F6: Bit 0 aus, Prüfsumme 0 -> F.
         val changed = raw.bits().indices.filter { raw.bits()[it] != off.toIntArray().bits()[it] }
         assertEquals(5, changed.size)
-        assertEquals("off", AcSwing.of(off.toIntArray()))
+        assertEquals("off", AcTelegram.swing(off.toIntArray()))
         assertEquals(codes.pulses("off")!!.toList(), codes.signalFor(false, "cool", "auto", "off", 24.0)!!.frame)
     }
 
@@ -96,7 +104,7 @@ class AcSwingTest {
                 for (swing in swings) for (t in codes.temps(mode, fan, swing)) {
                     val signal = codes.signalFor(true, mode, fan, swing, t)
                     assertNotNull(signal)
-                    val sent = AcSwing.of(signal!!.frame.toIntArray())
+                    val sent = AcTelegram.swing(signal!!.frame.toIntArray())
                     // Fehlerhafte Aufnahmen gehen wie bisher unverändert hinaus, aber nur als aufgezeichnete Stellung.
                     if (sent != null || swing != swings.first()) assertEquals("${d.source} $mode/$fan/$t", swing, sent)
                 }
@@ -105,18 +113,83 @@ class AcSwingTest {
         }
     }
 
+    /** Daikin FTV20AXV14: Einschalten trägt das Ein/Aus-Bit wie „Aus“, jede weitere Änderung nicht. */
+    @Test fun turningOnCarriesThePowerBit() {
+        val codes = device("1102.json").codes
+        assertTrue(codes.togglesPower)
+        val running = codes.signalFor(true, "cool", "auto", "on", 24.0)!!.frame.toIntArray()
+        val turnOn = codes.signalFor(true, "cool", "auto", "on", 24.0, turnOn = true)!!.frame.toIntArray()
+        assertEquals(listOf(0x16, 0x12, 0x35, 0x12, 0x54, 0x23, 0x24, 0x07), AcTelegram.bytes(running))
+        assertEquals(listOf(0x16, 0x12, 0x35, 0x12, 0x54, 0x23, 0x24, 0x8F), AcTelegram.bytes(turnOn))
+        assertEquals(running.toList(), AcTelegram.withPowerToggle(turnOn, false)!!.toList())
+    }
+
+    /** Alle Code-Sätze des kurzen Formats schalten um; bei allen anderen ändert `turnOn` nichts. */
+    @Test fun powerBitOnlyInTheShortFormat() {
+        val toggling = devices.filter { it.codes.togglesPower }
+        assertEquals(
+            setOf("1161.json", "5122.json", "5127.json", "1102.json", "1115.json", "2820.json", "2140.json"),
+            toggling.map { it.source }.toSet(),
+        )
+        for (d in devices) {
+            val c = d.codes
+            val mode = c.modes().first()
+            val fan = c.fans(mode).first()
+            val swing = c.swings(mode, fan).firstOrNull()
+            val t = c.temps(mode, fan, swing).first()
+            val on = c.signalFor(true, mode, fan, swing, t, turnOn = true)!!
+            val running = c.signalFor(true, mode, fan, swing, t)!!
+            assertEquals(d.source, d in toggling, AcTelegram.togglesPower(on.frame.toIntArray()))
+            assertEquals(d.source, d in toggling, on != running)
+        }
+    }
+
     @Test fun otherFormatsStayWithoutSwing() {
-        assertNull(AcSwing.of(intArrayOf(500, 1000, 500)))
-        assertNull(AcSwing.with(intArrayOf(), AcSwing.ON))
+        assertNull(AcTelegram.swing(intArrayOf(500, 1000, 500)))
+        assertNull(AcTelegram.withSwing(intArrayOf(), AcTelegram.ON))
         val raw = device("1102.json").codes.pulses("cool/auto/24")!!
         // Ein gekipptes Bit: die Prüfsumme stimmt nicht mehr, also nichts umschreiben.
         val broken = raw.copyOf().also { p -> p[21] = if (p[21] > 850) 400 else 1000 }
-        assertNull(AcSwing.of(broken))
-        assertNull(AcSwing.with(broken, AcSwing.OFF))
-        assertArrayEquals(raw, AcSwing.with(raw, AcSwing.ON))
+        assertNull(AcTelegram.swing(broken))
+        assertNull(AcTelegram.withSwing(broken, AcTelegram.OFF))
+        assertArrayEquals(raw, AcTelegram.withSwing(raw, AcTelegram.ON))
     }
 
     private companion object {
-        const val COMPUTED = 17
+        const val COMPUTED = 20
+    }
+
+    /** In der App: Einschalten mit Bit, danach ohne; „Anzeige verkehrt?“ kehrt nur die Anzeige um. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun controllerTogglesAndCorrects() = runTest {
+        var ac = toggleAc(power = false)
+        val sent = mutableListOf<IrSignal>()
+        val c = AcController(backgroundScope, { sent += it }, { _, s, _ -> ac = ac.copy(state = s) })
+        assertTrue(c.view(ac)!!.togglesPower)
+        c.perform("r1", ac, AcAction.Power)
+        c.perform("r1", ac, AcAction.Cooler)
+        advanceTimeBy(301)
+        assertEquals(listOf(true, false), sent.map { toggles(it.frame) })
+        c.perform("r1", ac, AcAction.CorrectPower)
+        advanceTimeBy(1000)
+        assertFalse(ac.state.power)
+        assertEquals(2, sent.size)
+        c.perform("r1", ac, AcAction.Power)
+        assertTrue(toggles(sent.last().frame))
+    }
+
+    /** Im Assistenten schaltet der Test die Anlage wirklich ein; „Aus“ zur Bestätigung entfällt, weil es nur umschaltet. */
+    @Test fun wizardTurnsOnAndSkipsOffStep() {
+        val m = AcWizardMachine(db)
+        m.pickBrand(db.brands().single { it.name == "Daikin" }.id)
+        while ((m.state as AcWizardState.TestCode).deviceId != device("1102.json").id) m.answer(false)
+        val test = m.state
+        assertTrue(toggles(m.testSignal()!!.frame))
+        m.answer(true)
+        val saved = (m.state as AcWizardState.Save).ac
+        assertEquals("FTV20AXV14", saved.deviceLabel)
+        assertTrue(saved.state.power)
+        m.back()
+        assertEquals(test, m.state)
     }
 }

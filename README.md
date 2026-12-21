@@ -69,7 +69,8 @@ Original-Fernbedienung mit der Frontkamera kopieren, wenn es für ein Gerät kei
 
 **❄️ Klimaanlage**
 - Eigener Assistent: Marke wählen, die App sendet „Ein · Kühlen · 24 °C“, du sagst, ob die Anlage reagiert hat – danach „Aus“ zur Bestätigung.
-- Klima-Bildschirm mit großer Soll-Temperatur, −/+, Modus, Lüfter und Swing (wenn der Code-Satz ihn enthält oder die App ihn berechnen kann, seit 1.12.0 auch bei 17 weiteren Daikin-Sätzen); Raum mit Fernseher und Klimaanlage: einfach zwischen „TV“ und „Klima“ wischen.
+- Manche Anlagen (7 Code-Sätze von Daikin und baugleiche) gehen mit demselben Befehl an und aus. Steht die Anzeige verkehrt, Ein/Aus lange drücken: das kehrt nur die Anzeige um und sendet nichts.
+- Klima-Bildschirm mit großer Soll-Temperatur, −/+, Modus, Lüfter und Swing (wenn der Code-Satz ihn enthält oder die App ihn berechnen kann, seit 1.12.0 auch bei 20 weiteren Sätzen von Daikin und baugleichen); Raum mit Fernseher und Klimaanlage: einfach zwischen „TV“ und „Klima“ wischen.
 - Optional die Außentemperatur („Draußen 31 °C · Pattaya · vor 12 min“, Wetterdaten Open-Meteo.com, CC BY 4.0) – Standard aus, Ort per Suche, keine Standortberechtigung.
 - Klima-Automatik „kühler als draußen“: z. B. 5 °C unter der Außentemperatur, aber nicht kälter als 25 °C; prüft alle 30 Minuten und sendet nur, wenn sich das Ziel ändert. Das Handy muss dafür im Raum liegen.
 

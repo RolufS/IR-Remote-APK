@@ -51,7 +51,7 @@ object AcControls {
         val new = AcRules.apply(codes, ac.state, key.action(view))
         if (new == ac.state) return null
         if (new.power || key == AcKey.POWER) {
-            val signal = codes.signalFor(new.power, new.mode, new.fan, new.swing, new.temp) ?: return QuickResult.KEY_MISSING
+            val signal = codes.signalFor(new.power, new.mode, new.fan, new.swing, new.temp, turnOn = !ac.state.power) ?: return QuickResult.KEY_MISSING
             val result = QuickControls.transmit(context, signal)
             if (result != QuickResult.SENT) return result
         }

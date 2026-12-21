@@ -347,7 +347,7 @@ class AppController(
      */
     fun ac(action: AcAction) = withAc { id, ac ->
         acController.perform(id, ac, action)
-        if (action == AcAction.Power && _state.value.current?.ac?.state?.power == false && stopAcAuto(id)) {
+        if ((action == AcAction.Power || action == AcAction.CorrectPower) && _state.value.current?.ac?.state?.power == false && stopAcAuto(id)) {
             showMessage(UiMessage.AC_AUTO_STOPPED)
         }
     }

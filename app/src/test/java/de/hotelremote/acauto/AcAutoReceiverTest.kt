@@ -1,5 +1,7 @@
 package de.hotelremote.acauto
 
+import de.hotelremote.data.toggles
+import de.hotelremote.data.toggleAc
 import android.Manifest
 import android.app.AlarmManager
 import android.app.Application
@@ -127,5 +129,16 @@ class AcAutoReceiverTest {
         assertEquals(AcAutoTick.STOPPED, AcAutoReceiver.tick(app))
         assertTrue(api.calls.isEmpty())
         assertTrue(tx.patterns.isEmpty())
+    }
+
+    /** Daikin mit Umschalt-Bit: die Automatik schaltet eine ausgeschaltete Anlage ein, eine laufende nicht aus. */
+    @Test fun automationTogglesPowerOnlyWhenOff() = runBlocking {
+        val store = RemoteStore(File(app.filesDir, "remotes.json"))
+        store.setAc("r1", toggleAc(power = false).copy(auto = AcAutoSettings(5.0, 22.0)))
+        AcAutoGraph.scheduler(app).start("r1")
+        assertEquals(AcAutoTick.SENT, AcAutoReceiver.tick(app))
+        api.celsius = 33.0
+        assertEquals(AcAutoTick.SENT, AcAutoReceiver.tick(app))
+        assertEquals(listOf(true, false), tx.patterns.map { toggles(it) })
     }
 }
