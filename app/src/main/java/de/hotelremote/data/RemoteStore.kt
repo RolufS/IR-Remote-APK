@@ -56,6 +56,14 @@ data class SavedRemote(
         RoomPage.AC -> this
     }
 
+    /** Marke und Bezeichnung des Geräts [page]; null, wenn es fehlt. */
+    fun titleOf(page: RoomPage): String? = when (page) {
+        RoomPage.TV -> "$brand · $codeLabel".takeIf { hasTv }
+        RoomPage.BOX -> box?.title
+        RoomPage.AC -> ac?.title
+        RoomPage.FAN -> fan?.title
+    }
+
     /** Eigener Name, sonst der Name des ersten Geräts in der Reihenfolge TV, Receiver, Klima, Ventilator. */
     val title: String
         get() = name?.takeIf { it.isNotBlank() } ?: when {

@@ -31,7 +31,20 @@ class AcCodes private constructor(private val commands: Map<String, IntArray>) {
         commands.keys.filter { it != OFF }.map { it.split('/') }
 
     /** true, wenn die Kommandos eine Swing-Ebene haben (mode/fan/swing/temp). */
-    val hasSwing: Boolean = states.firstOrNull()?.size == 4
+    private val hasSwingLevel: Boolean = states.firstOrNull()?.size == 4
+
+    /**
+     * Ohne Swing-Ebene, aber in einem Format mit bekannter Swing-Stelle ([AcSwing]): die aufgezeichnete Stellung, sonst
+     * null. Einzelne Aufnahmen sind fehlerhaft, daher zählt die erste lesbare unter den ersten.
+     */
+    private val recordedSwing: String? = if (hasSwingLevel) {
+        null
+    } else {
+        states.asSequence().take(PROBES).firstNotNullOfOrNull { s -> commands[s.joinToString("/")]?.let(AcSwing::of) }
+    }
+
+    /** true, wenn sich Swing wählen lässt: aufgezeichnet oder berechnet. */
+    val hasSwing: Boolean = hasSwingLevel || recordedSwing != null
 
     fun pulses(path: String): IntArray? = commands[path]?.copyOf()
 
@@ -42,32 +55,49 @@ class AcCodes private constructor(private val commands: Map<String, IntArray>) {
     fun fans(mode: String): List<String> =
         states.filter { it[0] == mode }.map { it[1] }.distinct()
 
-    /** Swing-Stellungen für Modus und Lüfter; leer bei Geräten ohne Swing-Ebene. */
+    /** Swing-Stellungen für Modus und Lüfter; leer bei Geräten ohne Swing. Bei berechnetem Swing die aufgezeichnete zuerst, die andere nur, wenn sie sich berechnen lässt. */
     fun swings(mode: String, fan: String): List<String> =
-        if (!hasSwing) emptyList()
+        if (recordedSwing != null) listOfNotNull(recordedSwing, otherSwing(recordedSwing).takeIf { temps(mode, fan, it).isNotEmpty() })
+        else if (!hasSwing) emptyList()
         else states.filter { it[0] == mode && it[1] == fan }.map { it[2] }.distinct()
 
-    /** Vorhandene Temperaturen, aufsteigend. Bei Geräten mit Swing-Ebene ist [swing] nötig. */
+    /** Vorhandene Temperaturen, aufsteigend. Bei Geräten mit Swing ist [swing] nötig. */
     fun temps(mode: String, fan: String, swing: String? = null): List<Double> =
         states.filter {
-            it[0] == mode && it[1] == fan && (if (hasSwing) it[2] == swing else swing == null)
+            it[0] == mode && it[1] == fan && when {
+                hasSwingLevel -> it[2] == swing
+                recordedSwing != null -> swing != null && withSwing(it.joinToString("/"), swing) != null
+                else -> swing == null
+            }
         }.map { it.last().toDouble() }.distinct().sorted()
 
     /** Exakt das Signal für diesen Zustand, sonst null. Ausgeschaltet heißt immer `off`. */
     fun signalFor(power: Boolean, mode: String, fan: String, swing: String?, temp: Double): IrSignal? {
         if (!power) return off
         if (hasSwing != (swing != null)) return null
+        if (recordedSwing != null && swing != null) return withSwing(path(mode, fan, null, temp), swing)?.let(::signal)
         return signal(path(mode, fan, swing, temp))
     }
 
-    private fun signal(path: String): IrSignal? {
-        val p = commands[path] ?: return null
-        return IrSignal(freq = FREQUENCY, frame = p.toList(), periodMs = (p.sum() + 999) / 1000 + GAP_MS)
+    private fun otherSwing(swing: String) = if (swing == AcSwing.ON) AcSwing.OFF else AcSwing.ON
+
+    /** Kommando [path] mit berechneter Swing-Stellung; eine unlesbare Aufnahme gilt unverändert als [recordedSwing]. */
+    private fun withSwing(path: String, swing: String): IntArray? {
+        if (swing != AcSwing.ON && swing != AcSwing.OFF) return null
+        val pulses = commands[path] ?: return null
+        return AcSwing.with(pulses, swing) ?: pulses.takeIf { swing == recordedSwing }
     }
+
+    private fun signal(path: String): IrSignal? = commands[path]?.let(::signal)
+
+    private fun signal(p: IntArray) = IrSignal(freq = FREQUENCY, frame = p.toList(), periodMs = (p.sum() + 999) / 1000 + GAP_MS)
 
     companion object {
         const val FREQUENCY = 38_000
         const val OFF = "off"
+
+        /** So viele Zustände werden nach einer bekannten Swing-Stelle durchsucht. */
+        private const val PROBES = 5
         private const val VERSION = 1
         /** Abstand bis zur Wiederholung beim Halten (bei Klimaanlagen kaum genutzt). */
         private const val GAP_MS = 100
