@@ -16,6 +16,26 @@ Sprach-Tags eingeschlossen (so schlägt die Console es selbst vor):
 </en-US>
 ```
 
+## Version 1.12.0 (versionCode 17)
+
+### Deutsch (de-DE)
+
+```
+Neu in 1.12.0:
+• Einige Klimaanlagen von Daikin und baugleiche piepten nur und gingen nicht an. Behoben, auch für schon gespeicherte Räume.
+• Swing für viele weitere Klimaanlagen von Daikin.
+• „Geräte verwalten“ zeigt Marke und Bezeichnung jedes Geräts.
+```
+
+### English (en-US)
+
+```
+New in 1.12.0:
+• Some air conditioners by Daikin and compatible brands only beeped and did not turn on. Fixed, also for rooms you have already saved.
+• Swing for many more Daikin air conditioners.
+• “Manage devices” shows the brand and model of each device.
+```
+
 ## Version 1.11.0 (versionCode 16)
 
 ### Deutsch (de-DE)
@@ -124,6 +144,8 @@ The app: a wizard that finds the right code, a remote with HDMI 1–4, automatio
 
 | Text | Zeichen | Grenze |
 |---|---|---|
+| Deutsch (1.12.0) | 253 | 500 |
+| Englisch (1.12.0) | 257 | 500 |
 | Deutsch (1.11.0) | 167 | 500 |
 | Englisch (1.11.0) | 156 | 500 |
 | Deutsch (1.10.0) | 369 | 500 |

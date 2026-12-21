@@ -1,5 +1,7 @@
 package de.hotelremote.quick
 
+import de.hotelremote.data.toggles
+import de.hotelremote.data.toggleAc
 import android.Manifest
 import android.app.Application
 import android.app.Notification
@@ -235,5 +237,17 @@ class AcLockScreenTest {
         press(AcKey.COOLER)
         scope.cancel()
         assertEquals(listOf("r1" to AcState(true, "cool", 21.0, "auto")), seen)
+    }
+
+    /** Daikin mit Umschalt-Bit: es geht nur beim Ein- und Ausschalten mit, nicht bei anderen Änderungen. */
+    @Test fun powerBitOnlyWhenSwitching() {
+        room(ac = toggleAc(power = false))
+        press(AcKey.POWER)
+        press(AcKey.WARMER)
+        press(AcKey.SWING)
+        press(AcKey.POWER)
+        press(AcKey.WARMER)
+        press(AcKey.POWER)
+        assertEquals(listOf(true, false, false, true, true), tx.patterns.map { toggles(it) })
     }
 }

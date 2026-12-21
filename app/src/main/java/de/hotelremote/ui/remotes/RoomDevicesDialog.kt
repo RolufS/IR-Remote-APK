@@ -22,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import de.hotelremote.R
 import de.hotelremote.data.SavedRemote
 import de.hotelremote.ui.DeviceKind
@@ -54,7 +55,7 @@ fun RoomDevicesDialog(
                     DeviceKind.entries.forEach { kind ->
                         DeviceRow(
                             kind,
-                            present = kind.page in present,
+                            title = room.titleOf(kind.page),
                             onAdd = {
                                 onDismiss()
                                 onAdd(kind)
@@ -108,9 +109,9 @@ fun RoomDevicesDialog(
     )
 }
 
-/** Name des Geräts, rechts „Hinzufügen“ bzw. „Ersetzen“ und „Entfernen“. */
+/** Name des Geräts mit Marke und Bezeichnung ([title], null = fehlt), rechts „Hinzufügen“ bzw. „Ersetzen“ und „Entfernen“. */
 @Composable
-private fun DeviceRow(kind: DeviceKind, present: Boolean, onAdd: () -> Unit, onReplace: () -> Unit, onRemove: () -> Unit) {
+private fun DeviceRow(kind: DeviceKind, title: String?, onAdd: () -> Unit, onReplace: () -> Unit, onRemove: () -> Unit) {
     val tag = kind.name.lowercase()
     Column(Modifier.fillMaxWidth().testTag("device_$tag")) {
         Text(
@@ -120,8 +121,9 @@ private fun DeviceRow(kind: DeviceKind, present: Boolean, onAdd: () -> Unit, onR
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 6.dp),
         )
+        if (title != null) Text(title, fontSize = 13.sp, modifier = Modifier.testTag("device_title_$tag"))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            if (present) {
+            if (title != null) {
                 TextButton(onClick = onReplace, modifier = Modifier.testTag("device_replace_$tag")) {
                     Text(stringResource(R.string.device_replace))
                 }

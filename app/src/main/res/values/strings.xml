@@ -428,4 +428,5 @@
     <string name="learn_replace_fewer">Das vorhandene Gerät in „%1$s“ hat %2$d Tasten, angelernt sind nur %3$d. Beim Ersetzen fallen die bisherigen Tasten weg. Beim Hinzufügen bleiben sie, und die angelernten kommen dazu.</string>
     <string name="quick_ac_switch">Klimaanlage auf dem Sperrbildschirm anzeigen</string>
     <string name="quick_ac_hint">Eigene stille Benachrichtigung mit Temperatur, Ein/Aus, −/+, Modus und Lüfter, auch ohne Entsperren. Jeder, der dein Handy in der Hand hat, kann damit die Klimaanlage bedienen.</string>
+    <string name="ac_power_correct">Anzeige verkehrt? Ein/Aus lange drücken</string>
 </resources>

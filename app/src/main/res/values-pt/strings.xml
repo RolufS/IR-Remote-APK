@@ -428,4 +428,5 @@
     <string name="learn_replace_fewer">O dispositivo que já existe em “%1$s” tem %2$d teclas, mas só %3$d foram aprendidas. Substituir remove as teclas anteriores. Adicionar mantém essas teclas e inclui as aprendidas.</string>
     <string name="quick_ac_switch">Mostrar o ar-condicionado na tela de bloqueio</string>
     <string name="quick_ac_hint">Uma notificação silenciosa separada com temperatura, liga/desliga, −/+, modo e ventilação, sem desbloquear. Qualquer pessoa com seu celular na mão poderá controlar o ar-condicionado.</string>
+    <string name="ac_power_correct">Indicação errada? Segure o botão liga/desliga</string>
 </resources>

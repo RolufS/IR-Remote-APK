@@ -225,7 +225,13 @@ class AcAutoRunner(
             scheduler.finished(id) { it.measured().copy(problem = null) }
             return AcAutoTick.UNCHANGED
         }
-        val signal = codes.signalFor(state.power, state.mode, state.fan, state.swing, state.temp)
+        // Neu lesen: während des Wetterabrufs kann von Hand geschaltet worden sein.
+        val wasOn = try {
+            remotes.all().firstOrNull { it.id == id }?.ac?.state?.power
+        } catch (e: IOException) {
+            null
+        } ?: ac.state.power
+        val signal = codes.signalFor(state.power, state.mode, state.fan, state.swing, state.temp, turnOn = !wasOn)
         val sent = signal != null && try {
             send(signal)
             true

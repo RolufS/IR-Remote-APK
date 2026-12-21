@@ -6,6 +6,7 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import de.hotelremote.Keys
 import de.hotelremote.data.SavedKeyDevice
@@ -107,7 +108,7 @@ class RemoteListScreenTest {
         )
         texts.forEach { (kind, text) ->
             devices("all")
-            rule.onNodeWithTag("device_replace_$kind").assertTextEquals("Ersetzen").performClick()
+            rule.onNodeWithTag("device_replace_$kind").performScrollTo().assertTextEquals("Ersetzen").performClick()
             rule.onNodeWithText(text).assertExists()
             rule.onNodeWithTag("replace_confirm").assertTextEquals("Ersetzen").performClick()
         }
@@ -125,6 +126,7 @@ class RemoteListScreenTest {
     @Test fun replacingCanBeCancelled() {
         show()
         devices("both")
+        rule.onNodeWithTag("device_title_ac", useUnmergedTree = true).assertTextEquals("Acme · AC-1")
         rule.onNodeWithTag("device_replace_ac").performClick()
         rule.onNodeWithText("Abbrechen").performClick()
         rule.onNodeWithTag("replace_confirm").assertDoesNotExist()
@@ -143,7 +145,7 @@ class RemoteListScreenTest {
         )
         texts.forEach { (kind, text) ->
             devices("all")
-            rule.onNodeWithTag("device_remove_$kind").assertTextEquals("Entfernen").performClick()
+            rule.onNodeWithTag("device_remove_$kind").performScrollTo().assertTextEquals("Entfernen").performClick()
             rule.onNodeWithText(text).assertExists()
             rule.onNodeWithTag("remove_confirm").assertTextEquals("Entfernen").performClick()
         }

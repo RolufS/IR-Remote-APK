@@ -428,4 +428,5 @@
     <string name="learn_replace_fewer">El aparato que ya hay en «%1$s» tiene %2$d teclas y solo se han aprendido %3$d. Al sustituirlo se pierden las teclas anteriores. Al añadir se conservan y se suman las aprendidas.</string>
     <string name="quick_ac_switch">Mostrar el aire acondicionado en la pantalla de bloqueo</string>
     <string name="quick_ac_hint">Una notificación silenciosa aparte con temperatura, encendido, −/+, modo y ventilador, sin desbloquear. Cualquiera que tenga tu móvil podrá manejar el aire acondicionado.</string>
+    <string name="ac_power_correct">¿No coincide? Mantén pulsado el botón de encendido</string>
 </resources>

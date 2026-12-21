@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/RolufS/IR-Remote-APK/releases/latest"><img src="https://img.shields.io/badge/Version-1.11.0-2C5199" alt="Version 1.11.0"></a>
+  <a href="https://github.com/RolufS/IR-Remote-APK/releases/latest"><img src="https://img.shields.io/badge/Version-1.12.0-2C5199" alt="Version 1.12.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/Lizenz-MIT-2F9E44" alt="Lizenz: MIT"></a>
   <img src="https://img.shields.io/badge/No%20ads%20%C2%B7%20No%20tracking%20%C2%B7%20Internet%20only%20for%20optional%20weather-CF3B31" alt="No ads · No tracking · Internet only for optional weather">
   <img src="https://img.shields.io/badge/Android-6%2B-3DDC84?logo=android&logoColor=white" alt="Android 6+">
@@ -69,7 +69,8 @@ Original-Fernbedienung mit der Frontkamera kopieren, wenn es für ein Gerät kei
 
 **❄️ Klimaanlage**
 - Eigener Assistent: Marke wählen, die App sendet „Ein · Kühlen · 24 °C“, du sagst, ob die Anlage reagiert hat – danach „Aus“ zur Bestätigung.
-- Klima-Bildschirm mit großer Soll-Temperatur, −/+, Modus, Lüfter und Swing; Raum mit Fernseher und Klimaanlage: einfach zwischen „TV“ und „Klima“ wischen.
+- Manche Anlagen (7 Code-Sätze von Daikin und baugleiche) gehen mit demselben Befehl an und aus. Steht die Anzeige verkehrt, Ein/Aus lange drücken: das kehrt nur die Anzeige um und sendet nichts.
+- Klima-Bildschirm mit großer Soll-Temperatur, −/+, Modus, Lüfter und Swing (wenn der Code-Satz ihn enthält oder die App ihn berechnen kann, seit 1.12.0 auch bei 20 weiteren Sätzen von Daikin und baugleichen); Raum mit Fernseher und Klimaanlage: einfach zwischen „TV“ und „Klima“ wischen.
 - Optional die Außentemperatur („Draußen 31 °C · Pattaya · vor 12 min“, Wetterdaten Open-Meteo.com, CC BY 4.0) – Standard aus, Ort per Suche, keine Standortberechtigung.
 - Klima-Automatik „kühler als draußen“: z. B. 5 °C unter der Außentemperatur, aber nicht kälter als 25 °C; prüft alle 30 Minuten und sendet nur, wenn sich das Ziel ändert. Das Handy muss dafür im Raum liegen.
 
@@ -130,7 +131,7 @@ genaue Aussehen hängt vom Hersteller ab.</sub>
 2. Auf dem Handy öffnen und die Installation aus unbekannten Quellen für den Browser bzw. Dateimanager erlauben.
 3. Beim ersten Start die Sprache wählen – danach führt der Assistent zur passenden Fernbedienung.
 
-Per USB: `adb install -r Fernbedienung-1.11.0.apk`
+Per USB: `adb install -r Fernbedienung-1.12.0.apk`
 
 **Xiaomi / Redmi / POCO (MIUI, HyperOS):** Für `adb install` in den Entwickleroptionen „Installation über USB“
 einschalten. Damit der Sleep-Timer auch bei geschlossener App zuverlässig auslöst, in den App-Infos unter
@@ -320,12 +321,12 @@ Widget-Info
 ```
 ./gradlew :app:assembleRelease
 mkdir -p dist
-cp app/build/outputs/apk/release/app-release.apk dist/Fernbedienung-1.11.0.apk
+cp app/build/outputs/apk/release/app-release.apk dist/Fernbedienung-1.12.0.apk
 ```
 
 Gradle legt `app/build/outputs/apk/release/app-release.apk` an; die Kopie unter
-`dist/Fernbedienung-1.11.0.apk` ist die Datei zum Installieren (`dist/` steht nicht
-im Repo). Installieren per USB: `adb install -r dist/Fernbedienung-1.11.0.apk`.
+`dist/Fernbedienung-1.12.0.apk` ist die Datei zum Installieren (`dist/` steht nicht
+im Repo). Installieren per USB: `adb install -r dist/Fernbedienung-1.12.0.apk`.
 
 Zum Signieren stehen
 in `~/.gradle/gradle.properties` (außerhalb des Repos) vier Properties:
@@ -346,7 +347,7 @@ Schlüssel signiert wie das APK (Properties wie oben):
 ```
 ./gradlew :app:bundleRelease
 mkdir -p dist
-cp app/build/outputs/bundle/release/app-release.aab dist/Fernbedienung-1.11.0.aab
+cp app/build/outputs/bundle/release/app-release.aab dist/Fernbedienung-1.12.0.aab
 ```
 
 Play App Signing: Beim ersten Upload fragt die Play Console nach dem

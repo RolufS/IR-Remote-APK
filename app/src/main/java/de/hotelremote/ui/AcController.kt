@@ -13,6 +13,9 @@ import kotlinx.coroutines.launch
 /** Bedienschritte am Klima-Bildschirm. */
 sealed interface AcAction {
     data object Power : AcAction
+
+    /** Nur die Anzeige Ein/Aus umkehren, nichts senden (Anlagen, die mit demselben Befehl an- und ausgehen). */
+    data object CorrectPower : AcAction
     data object Warmer : AcAction
     data object Cooler : AcAction
     data class SetMode(val mode: String) : AcAction
@@ -30,6 +33,8 @@ data class AcView(
     val swings: List<String>,
     val canWarmer: Boolean,
     val canCooler: Boolean,
+    /** Ein/Aus schaltet nur um; die Anzeige kann verkehrt sein und lässt sich mit [AcAction.CorrectPower] richten. */
+    val togglesPower: Boolean = false,
 )
 
 /**
@@ -49,7 +54,7 @@ internal object AcRules {
     fun apply(codes: AcCodes, state: AcState, action: AcAction): AcState {
         val s = normalize(codes, state)
         return when (action) {
-            AcAction.Power -> s.copy(power = !s.power)
+            AcAction.Power, AcAction.CorrectPower -> s.copy(power = !s.power)
             AcAction.Warmer -> temps(codes, s).firstOrNull { it > s.temp }?.let { s.copy(temp = it) } ?: s
             AcAction.Cooler -> temps(codes, s).lastOrNull { it < s.temp }?.let { s.copy(temp = it) } ?: s
             is AcAction.SetMode -> normalize(codes, s.copy(mode = action.mode))
@@ -70,6 +75,7 @@ internal object AcRules {
             swings = if (codes.hasSwing) codes.swings(s.mode, s.fan) else emptyList(),
             canWarmer = temps.any { it > s.temp },
             canCooler = temps.any { it < s.temp },
+            togglesPower = codes.togglesPower,
         )
     }
 
@@ -137,7 +143,9 @@ class AcController(
         onChange(roomId, new, true)
         if (action == AcAction.Power) {
             pending.remove(roomId)?.cancel()
-            transmit(codes, new)
+            transmit(codes, new, turnOn = new.power)
+        } else if (action == AcAction.CorrectPower) {
+            pending.remove(roomId)?.cancel()
         } else {
             schedule(roomId, codes, new)
         }
@@ -161,8 +169,8 @@ class AcController(
         }
     }
 
-    private fun transmit(codes: AcCodes, s: AcState) {
-        codes.signalFor(s.power, s.mode, s.fan, s.swing, s.temp)?.let(send)
+    private fun transmit(codes: AcCodes, s: AcState, turnOn: Boolean = false) {
+        codes.signalFor(s.power, s.mode, s.fan, s.swing, s.temp, turnOn)?.let(send)
     }
 
     companion object {

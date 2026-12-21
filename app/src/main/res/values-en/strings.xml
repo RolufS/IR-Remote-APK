@@ -428,4 +428,5 @@
     <string name="learn_replace_fewer">The existing device in “%1$s” has %2$d keys, but only %3$d have been learned. Replacing removes the previous keys. Adding keeps them and puts the learned keys in as well.</string>
     <string name="quick_ac_switch">Show the air conditioner on the lock screen</string>
     <string name="quick_ac_hint">A separate silent notification with temperature, power, −/+, mode and fan, no unlocking needed. Anyone holding your phone can then control the air conditioner.</string>
+    <string name="ac_power_correct">Display wrong? Hold the power key</string>
 </resources>

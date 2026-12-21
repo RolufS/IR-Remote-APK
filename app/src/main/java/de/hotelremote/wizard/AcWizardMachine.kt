@@ -57,7 +57,7 @@ class AcWizardMachine(private val data: AcWizardData) {
     private var loaded: Triple<Long, AcDevice, AcCodes>? = null
 
     /** Bestätigungsschritt, aus dem gespeichert wurde (für Zurück vom Speichern). */
-    private var confirmed: AcWizardState.ConfirmOff? = null
+    private var confirmed: AcWizardState? = null
 
     /** [brandId] null = Marke unbekannt: alle Geräte. */
     fun pickBrand(brandId: Long?) {
@@ -68,8 +68,13 @@ class AcWizardMachine(private val data: AcWizardData) {
     fun answer(yes: Boolean) {
         when (val s = state) {
             is AcWizardState.TestCode ->
-                state = if (yes) AcWizardState.ConfirmOff(s.brandId, s.index, s.total, s.deviceId) else next(s.brandId, s.index)
-            is AcWizardState.ConfirmOff -> state = if (yes) save(s) else next(s.brandId, s.index)
+                state = when {
+                    !yes -> next(s.brandId, s.index)
+                    // Test und „Aus“ schalten beide nur um: ob sie danach aus ist, bestätigt hier nichts. Das Piepen genügt.
+                    load(s.deviceId)?.third?.togglesPower == true -> save(s, s.brandId, s.index, s.deviceId, power = true)
+                    else -> AcWizardState.ConfirmOff(s.brandId, s.index, s.total, s.deviceId)
+                }
+            is AcWizardState.ConfirmOff -> state = if (yes) save(s, s.brandId, s.index, s.deviceId, power = false) else next(s.brandId, s.index)
             else -> Unit
         }
     }
@@ -77,7 +82,7 @@ class AcWizardMachine(private val data: AcWizardData) {
     /** Signal des aktuellen Schritts: Test-Zustand bzw. „Aus“. */
     fun testSignal(): IrSignal? = when (val s = state) {
         is AcWizardState.TestCode -> load(s.deviceId)?.let { (_, _, codes) ->
-            codes.signalFor(true, s.testState.mode, s.testState.fan, s.testState.swing, s.testState.temp)
+            codes.signalFor(true, s.testState.mode, s.testState.fan, s.testState.swing, s.testState.temp, turnOn = true)
         }
         is AcWizardState.ConfirmOff -> load(s.deviceId)?.third?.off
         else -> null
@@ -125,15 +130,16 @@ class AcWizardMachine(private val data: AcWizardData) {
         return Triple(id, device, codes).also { loaded = it }
     }
 
-    private fun save(s: AcWizardState.ConfirmOff): AcWizardState {
-        val (_, device, codes) = load(s.deviceId) ?: return next(s.brandId, s.index)
-        val test = testState(codes, device.maxTemp) ?: return next(s.brandId, s.index)
+    /** [power]: ob die Anlage nach dem letzten Schritt [s] voraussichtlich läuft. */
+    private fun save(s: AcWizardState, brandId: Long?, index: Int, deviceId: Long, power: Boolean): AcWizardState {
+        val (_, device, codes) = load(deviceId) ?: return next(brandId, index)
+        val test = testState(codes, device.maxTemp) ?: return next(brandId, index)
         confirmed = s
         val model = device.models.firstOrNull { it.isNotBlank() && !it.equals("unknown", ignoreCase = true) }
         return AcWizardState.Save(
             SavedAc(
                 brand = device.brandName,
-                deviceLabel = model ?: "Code ${s.index + 1}",
+                deviceLabel = model ?: "Code ${index + 1}",
                 minTemp = device.minTemp,
                 maxTemp = device.maxTemp,
                 precision = device.precision,
@@ -141,7 +147,7 @@ class AcWizardMachine(private val data: AcWizardData) {
                 fanModes = device.fanModes,
                 swingModes = device.swingModes,
                 commands = SavedAc.encodeCommands(device.commands),
-                state = test.copy(power = false),
+                state = test.copy(power = power),
             ),
         )
     }
