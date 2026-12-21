@@ -73,6 +73,9 @@ internal object AcSwing {
         return out
     }
 
+    /** Bytes des Blocks mit der Swing-Stelle (für Tests); null wie bei [of]. */
+    fun bytes(pulses: IntArray): List<Int>? = parse(pulses)?.second?.bytes?.toList()
+
     private fun parse(pulses: IntArray): Pair<Format, Block>? {
         val block = lastBlock(pulses) ?: return null
         val format = Format.entries.firstOrNull { it.bits == block.spaces.size && it.matches(block.bytes) } ?: return null

@@ -30,8 +30,8 @@ class AcSwingTest {
     private fun IntArray.bits() = filterIndexed { i, _ -> i % 2 == 1 }.map { if (it > 2_500) 2 else if (it > 850) 1 else 0 }
 
     /**
-     * Code-Sätze mit Aufnahmen beider Stellungen: aus der einen berechnet ergibt sich Bit für Bit die andere.
-     * Verglichen wird der letzte Block (davor steht z. B. die Uhrzeit). Beim kurzen Format steht die Uhrzeit im Signal; verglichen werden dort nur Paare aus derselben Minute.
+     * Code-Sätze mit Aufnahmen beider Stellungen: aus der einen berechnet ergibt sich Byte für Byte die andere.
+     * Verglichen wird der Block mit der Swing-Stelle. Beim kurzen Format steht die Uhrzeit im Signal; verglichen werden dort nur Paare aus derselben Minute.
      */
     @Test fun matchesRecordedPairs() {
         val sets = listOf(
@@ -48,8 +48,8 @@ class AcSwingTest {
                 val offPulses = codes.pulses(path)!!
                 val onPulses = codes.pulses(path.replace("/$off/", "/$on/")) ?: continue
                 if (AcSwing.of(offPulses) != AcSwing.OFF || AcSwing.of(onPulses) != AcSwing.ON) continue
-                val there = AcSwing.with(offPulses, AcSwing.ON)!!.bits().takeLast(LAST_BLOCK) == onPulses.bits().takeLast(LAST_BLOCK)
-                val back = AcSwing.with(onPulses, AcSwing.OFF)!!.bits().takeLast(LAST_BLOCK) == offPulses.bits().takeLast(LAST_BLOCK)
+                val there = AcSwing.bytes(AcSwing.with(offPulses, AcSwing.ON)!!) == AcSwing.bytes(onPulses)
+                val back = AcSwing.bytes(AcSwing.with(onPulses, AcSwing.OFF)!!) == AcSwing.bytes(offPulses)
                 assertEquals("$source $path", there, back)
                 if (there) equal++
             }
@@ -118,8 +118,5 @@ class AcSwingTest {
 
     private companion object {
         const val COMPUTED = 17
-
-        /** Bits des letzten Blocks im langen Format (deckt das kurze ganz ab). */
-        const val LAST_BLOCK = 152
     }
 }
